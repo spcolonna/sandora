@@ -246,6 +246,11 @@ class MiradorWorld {
     return Offset(x + (row.isOdd ? a.width / cols * 0.25 : 0), y);
   }
 
+  /// El centro de los huecos [cells] del sector [sector] (una pieza grande
+  /// se para en el medio de su bloque de 2×2).
+  Offset spot(int sector, List<int> cells) =>
+      cells.map((c) => slot(sector, c)).reduce((a, b) => a + b) / cells.length.toDouble();
+
   /// En qué sector queda un punto: el de su mirador más cercano.
   int sectorOf(Offset p) => nearest(p).sector;
 

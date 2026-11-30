@@ -530,4 +530,5 @@ const ja = <String, String>{
   'game.error': 'このゲームを開けませんでした。',
   'game.errorBack': '庭に戻る',
   'sendero.restingFor': '休憩 あと{n}分',
+  'model.big': '大きな飾り：空いた2×2の区画が必要です',
 };

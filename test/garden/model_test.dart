@@ -173,4 +173,57 @@ void main() {
     await p.load(balance);
     expect(p.decor[i].flip, isFalse);
   });
+
+  test('las piezas grandes toman 2×2: se corren hacia adentro y al moverlas las chicas pasan a lo que dejan', () async {
+    final p = await rich();
+    p.modelRules.openAll = true;
+    final m = p.modelRules;
+    final big = p.decorRules.byId('bridge')!, small = p.decorRules.items.firstWhere((d) => !d.big);
+    expect(big.span, 2);
+    p.buyDecor(big);
+    p.buyDecor(small);
+    p.buyDecor(small);
+    // Soltada en la esquina de atrás a la derecha, el bloque se corre adentro.
+    final ib = p.placeDecor(big.id, 0, m.cols - 1)!;
+    expect(p.decor[ib].cell, m.cols - 2);
+    expect(p.cellsOf(p.decor[ib]), [m.cols - 2, m.cols - 1, 2 * m.cols - 2, 2 * m.cols - 1]);
+    for (final c in p.cellsOf(p.decor[ib])) {
+      expect(p.decorAt(0, c), ib);
+    }
+    expect(p.placeDecor(small.id, 0, 2 * m.cols - 1), isNull, reason: 'la ocupa la grande');
+    final s1 = p.placeDecor(small.id, 0, 0)!, s2 = p.placeDecor(small.id, 0, m.cols + 1)!;
+    expect(p.moveDecor(s1, m.cols - 1), isFalse, reason: 'una chica no se mete en una grande');
+    expect(p.moveDecor(ib, 0), isTrue);
+    expect(p.cellsOf(p.decor[ib]), [0, 1, m.cols, m.cols + 1]);
+    final freed = {m.cols - 2, m.cols - 1, 2 * m.cols - 2, 2 * m.cols - 1};
+    expect(
+      freed.containsAll([p.decor[s1].cell, p.decor[s2].cell]),
+      isTrue,
+      reason: 'las chicas van a lo que se liberó',
+    );
+    expect(p.decor[s1].cell, isNot(p.decor[s2].cell));
+    // Se guarda con la parcela de arriba a la izquierda.
+    await p.load(balance);
+    expect(p.cellsOf(p.decor[ib]), [0, 1, m.cols, m.cols + 1]);
+  });
+
+  test('una grande guardada donde ya no entra se corre a un bloque libre, sin pisar a nadie', () async {
+    // Guardadas cuando ocupaban una parcela: el puente en la esquina y una
+    // piedra donde caería su bloque.
+    SharedPreferences.setMockInitialValues({
+      'decor': jsonEncode([
+        ['bridge', 0, 500, 800, 3],
+        ['step', 0, 500, 800, 6],
+      ]),
+    });
+    final p = Progress.instance;
+    await p.load(balance);
+    final bridge = p.decor.firstWhere((d) => d.id == 'bridge'), step = p.decor.firstWhere((d) => d.id == 'step');
+    expect(bridge.placed, isTrue);
+    expect(p.cellsOf(bridge).length, 4);
+    expect(p.cellsOf(bridge).contains(step.cell), isFalse);
+    for (final c in p.cellsOf(bridge)) {
+      expect(p.parcelOpen(0, c), isTrue);
+    }
+  });
 }

@@ -514,15 +514,18 @@ class Progress extends ChangeNotifier {
   void _seedDemo() {
     _prefs.setBool('demo.seeded', true);
     markGardenNameOffered();
-    calm = levels.calmToReach(12);
+    calm = levels.calmToReach(17);
     advanceGuide(Guide.done);
     pebbles = 5000;
     lotus = 20;
     for (final e in essences.keys) {
       essences[e] = 500;
     }
-    final items = decorRules.items;
+    final items = decorRules.items.where((d) => !d.big).toList();
+    final bigs = decorRules.items.where((d) => d.big).toList();
     for (var side = 0; side < ModelRules.sides; side++) {
+      // Una grande por vista, en el rincón de atrás, para ver las de 2×2.
+      if (bigs.isNotEmpty && buyDecor(bigs[side % bigs.length])) placeDecor(bigs[side % bigs.length].id, side, 0);
       for (final (k, cell) in modelRules.start.indexed) {
         final item = items[(side * 4 + k) % items.length];
         if (buyDecor(item)) placeDecor(item.id, side, cell);
@@ -933,7 +936,7 @@ class Progress extends ChangeNotifier {
       final side = d.side!.clamp(0, ModelRules.sides - 1);
       final taken = {
         for (final o in decor)
-          if (o != d && o.side == side && o.cell != null) o.cell!,
+          if (o != d && o.side == side) ...cellsOf(o),
       };
       final open = parcels[side].difference(taken);
       final free = open.isNotEmpty ? open : {for (var c = 0; c < modelRules.cells; c++) c}.difference(taken);
@@ -943,6 +946,33 @@ class Progress extends ChangeNotifier {
         final c = modelRules.nearest(side, d.x, d.y, free);
         parcels[side].add(c);
         _setCell(d, side, c);
+      }
+      moved = true;
+    }
+    // Las piezas grandes toman 2×2: si su bloque no entra o pisa a otra, se
+    // corren al bloque libre más cercano; si no hay, vuelven a la caja.
+    for (final d in decor) {
+      final span = spanOf(d);
+      if (!d.placed || span == 1) continue;
+      final side = d.side!, at = d.cell ?? 0;
+      bool ok(int a) {
+        final b = modelRules.block(a, span);
+        return b.isNotEmpty &&
+            b.every(
+              (c) => parcelOpen(side, c) && !decor.any((o) => o != d && o.side == side && cellsOf(o).contains(c)),
+            );
+      }
+
+      int dist(int a) =>
+          (modelRules.col(a) - modelRules.col(at)).abs() + (modelRules.row(a) - modelRules.row(at)).abs();
+      final first = modelRules.anchorFor(at, span);
+      if (d.cell == first && ok(first)) continue;
+      final options = [first, ...List.generate(modelRules.cells, (c) => c)..sort((a, b) => dist(a) - dist(b))];
+      final to = options.where(ok).firstOrNull;
+      if (to == null) {
+        d.side = d.cell = null;
+      } else {
+        _setCell(d, side, to);
       }
       moved = true;
     }
@@ -986,10 +1016,32 @@ class Progress extends ChangeNotifier {
     return true;
   }
 
-  /// La decoración puesta en [cell] de [side] (su índice), o null si está libre.
+  /// Lado del bloque que ocupa la decoración [d] (2 para las piezas grandes).
+  int spanOf(PlacedDecor d) => decorRules.byId(d.id)?.span ?? 1;
+
+  /// Las parcelas que ocupa [d]: la suya, o las cuatro de una pieza grande
+  /// ([PlacedDecor.cell] es la de arriba a la izquierda del bloque).
+  List<int> cellsOf(PlacedDecor d) {
+    if (d.cell == null) return const [];
+    final b = modelRules.block(d.cell!, spanOf(d));
+    return b.isEmpty ? [d.cell!] : b;
+  }
+
+  /// La decoración que ocupa [cell] de [side] (su índice), o null si está libre.
   int? decorAt(int side, int cell) {
-    final i = decor.indexWhere((d) => d.side == side && d.cell == cell);
+    final i = decor.indexWhere((d) => d.side == side && cellsOf(d).contains(cell));
     return i < 0 ? null : i;
+  }
+
+  /// Si una pieza de lado [span] soltada en [cell] de [side] entra: su bloque
+  /// abierto y libre (o tomado solo por [except], la que se está moviendo).
+  bool fitsAt(int span, int side, int cell, {int? except}) {
+    final b = modelRules.block(modelRules.anchorFor(cell, span), span);
+    return b.isNotEmpty &&
+        b.every((c) {
+          final o = decorAt(side, c);
+          return parcelOpen(side, c) && (o == null || o == except);
+        });
   }
 
   /// Saca de la caja una copia de [id] y la pone en la parcela [cell] de la
@@ -997,8 +1049,10 @@ class Progress extends ChangeNotifier {
   /// parcela está cerrada u ocupada.
   int? placeDecor(String id, int side, int cell) {
     final i = decor.indexWhere((d) => d.id == id && !d.placed);
-    if (i < 0 || !parcelOpen(side, cell) || decorAt(side, cell) != null) return null;
-    _setCell(decor[i], side, cell);
+    if (i < 0) return null;
+    final span = spanOf(decor[i]);
+    if (!fitsAt(span, side, cell)) return null;
+    _setCell(decor[i], side, modelRules.anchorFor(cell, span));
     // La primera que se pone en el tutorial se celebra al terminar de decorar.
     if (guideStep == Guide.place && !milestones.contains('decor:first')) queueMilestone('decor:first');
     _saveDecor();
@@ -1006,14 +1060,37 @@ class Progress extends ChangeNotifier {
     return i;
   }
 
-  /// Mueve la decoración [i] (ya puesta) a la parcela [cell] de su vista; si
-  /// ahí hay otra, cambian de lugar.
-  bool moveDecor(int i, int cell) {
+  /// Mueve la decoración [i] (ya puesta) a la parcela [cell] de su vista; las
+  /// chicas que estaban ahí pasan a lo que deja libre. Con una pieza grande
+  /// en el medio (que no sea la que se mueve) no se puede.
+  bool canMove(int i, int cell) {
     final d = decor[i];
-    if (!d.placed || !parcelOpen(d.side!, cell) || d.cell == cell) return false;
-    final from = d.cell!, other = decorAt(d.side!, cell);
-    if (other != null) _setCell(decor[other], d.side!, from);
-    _setCell(d, d.side!, cell);
+    if (!d.placed) return false;
+    final side = d.side!, span = spanOf(d), to = modelRules.anchorFor(cell, span);
+    final target = modelRules.block(to, span);
+    if (d.cell == to || target.isEmpty || !target.every((c) => parcelOpen(side, c))) return false;
+    return target.every((c) {
+      final o = decorAt(side, c);
+      return o == null || o == i || spanOf(decor[o]) == 1;
+    });
+  }
+
+  bool moveDecor(int i, int cell) {
+    if (!canMove(i, cell)) return false;
+    final d = decor[i];
+    final side = d.side!, span = spanOf(d), to = modelRules.anchorFor(cell, span);
+    final target = modelRules.block(to, span);
+    final others = {for (final c in target) decorAt(side, c)}
+      ..remove(null)
+      ..remove(i);
+    final freed = [
+      for (final c in cellsOf(d))
+        if (!target.contains(c)) c,
+    ];
+    for (final (k, o) in others.indexed) {
+      _setCell(decor[o!], side, freed[k]);
+    }
+    _setCell(d, side, to);
     _saveDecor();
     notifyListeners();
     return true;

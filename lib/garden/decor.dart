@@ -14,7 +14,20 @@ class DecorItem {
   /// Ancho, en fracción del ancho de la vista, y alto sobre ancho.
   final double size, aspect;
 
-  const DecorItem(this.id, {required this.level, required this.cost, required this.size, required this.aspect});
+  /// Lado del bloque de parcelas que ocupa: 1, o 2 para las piezas grandes
+  /// (puente, sakura, arce), que toman 2×2 y se ven grandes.
+  final int span;
+
+  const DecorItem(
+    this.id, {
+    required this.level,
+    required this.cost,
+    required this.size,
+    required this.aspect,
+    this.span = 1,
+  });
+
+  bool get big => span > 1;
 
   factory DecorItem.from(BalanceSection s) => DecorItem(
     s.s('id'),
@@ -22,6 +35,7 @@ class DecorItem {
     cost: s.nums('cost').map((k, v) => MapEntry(k, v.round())),
     size: s.d('size'),
     aspect: s.d('aspect'),
+    span: (s.raw('span') as num?)?.round() ?? 1,
   );
 }
 
@@ -106,6 +120,23 @@ class ModelRules {
 
   int col(int cell) => cell % cols;
   int row(int cell) => cell ~/ cols;
+
+  /// La parcela de arriba a la izquierda (fila de atrás) del bloque de lado
+  /// [span] que toma una pieza soltada en [cell]: se corre hacia adentro si
+  /// el bloque no entra.
+  int anchorFor(int cell, int span) =>
+      min(row(cell), rows - span).clamp(0, rows - 1) * cols + min(col(cell), cols - span).clamp(0, cols - 1);
+
+  /// Las parcelas del bloque de lado [span] que arranca en [anchor] (vacío si
+  /// se sale de la grilla).
+  List<int> block(int anchor, int span) {
+    final c = col(anchor), r = row(anchor);
+    if (c + span > cols || r + span > rows) return const [];
+    return [
+      for (var dr = 0; dr < span; dr++)
+        for (var dc = 0; dc < span; dc++) anchor + dr * cols + dc,
+    ];
+  }
 
   /// Dónde queda el pie de lo puesto en [cell] de la vista [side].
   (double, double) foot(int side, int cell) => feet[side][cell];

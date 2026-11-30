@@ -530,4 +530,5 @@ const pt = <String, String>{
   'game.error': 'Este jogo não pôde abrir.',
   'game.errorBack': 'Voltar ao jardim',
   'sendero.restingFor': 'Descansa {n} min',
+  'model.big': 'Esta é grande: precisa de 2×2 lotes livres',
 };

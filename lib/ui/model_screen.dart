@@ -88,30 +88,42 @@ class _ModelScreenState extends State<ModelScreen> {
       SoundBoard.instance.play(Sfx.uiTap, volume: 0.45);
     }
     Haptics.light();
-    // Si hay una sola parcela libre, va directo ahí.
-    final free = _freeCells();
+    // Si hay un solo lugar donde entra, va directo ahí.
+    final free = _freeCells(d.id);
     if (free.length == 1) return _place(d.id, free.first);
     setState(() {
       _holding = d.id;
       _picked = null;
     });
-    if (free.isEmpty) _tell(tr('model.full'));
+    if (free.isEmpty) _tell(tr(d.big ? 'model.big' : 'model.full'));
   }
 
-  List<int> _freeCells() => [
-    for (var c = 0; c < p.modelRules.cells; c++)
-      if (p.parcelOpen(_side, c) && p.decorAt(_side, c) == null) c,
-  ];
+  int _span(String id) => p.decorRules.byId(id)?.span ?? 1;
+
+  /// Dónde entra [id] en esta vista: una parcela por lugar posible (el
+  /// bloque de 2×2 de las grandes cuenta una vez).
+  List<int> _freeCells(String id) {
+    final span = _span(id);
+    return {
+      for (var c = 0; c < p.modelRules.cells; c++)
+        if (p.fitsAt(span, _side, c)) p.modelRules.anchorFor(c, span),
+    }.toList();
+  }
 
   void _place(String id, int cell) {
     if (p.placeDecor(id, _side, cell) == null) return;
     SoundBoard.instance.play(Sfx.stoneSand, volume: 0.7);
     Haptics.light();
-    setState(() => _holding = p.decorStored(id) > 0 && _freeCells().isNotEmpty ? id : null);
+    setState(() => _holding = p.decorStored(id) > 0 && _freeCells(id).isNotEmpty ? id : null);
   }
 
   void _move(int index, int cell) {
-    if (!p.moveDecor(index, cell)) return;
+    if (!p.moveDecor(index, cell)) {
+      if (p.parcelOpen(_side, cell) && (p.spanOf(p.decor[index]) > 1 || p.decorAt(_side, cell) != null)) {
+        _tell(tr('model.big'));
+      }
+      return;
+    }
     SoundBoard.instance.play(Sfx.stoneSand, volume: 0.6);
     Haptics.light();
     setState(() => _picked = null);
@@ -123,7 +135,10 @@ class _ModelScreenState extends State<ModelScreen> {
       _buyParcel(cell);
       return;
     }
-    if (_holding != null && here == null) return _place(_holding!, cell);
+    if (_holding != null && here == null) {
+      if (p.fitsAt(_span(_holding!), _side, cell)) return _place(_holding!, cell);
+      return _tell(tr('model.big'));
+    }
     if (_picked != null && _picked != here) return _move(_picked!, cell);
     SoundBoard.instance.play(Sfx.uiTap, volume: 0.35);
     setState(() {
@@ -478,9 +493,10 @@ class _Board extends StatelessWidget {
                       side: side,
                       cell: c,
                       decor: p.decorAt(side, c),
+                      figure: _figureArea(side, c, geo.hit),
                       open: p.parcelOpen(side, c),
                       picked: picked != null && p.decorAt(side, c) == picked,
-                      target: holding != null && p.parcelOpen(side, c) && p.decorAt(side, c) == null,
+                      target: _isTarget(holding, side, c),
                       onTap: () => onTap(c),
                       onDropNew: (id) => onDropNew(id, c),
                       onDropMove: (i) => onDropMove(i, c),
@@ -499,6 +515,11 @@ class _Board extends StatelessWidget {
 class _Cell extends StatelessWidget {
   final int side, cell;
   final int? decor;
+
+  /// Dónde va la figurita, relativo a la parcela: la parcela entera
+  /// ([Rect.zero] la deja sin figurita, porque la pinta otra parcela del
+  /// bloque de una pieza grande).
+  final Rect? figure;
   final bool open, picked, target;
   final VoidCallback onTap;
   final ValueChanged<String> onDropNew;
@@ -509,6 +530,7 @@ class _Cell extends StatelessWidget {
     required this.side,
     required this.cell,
     required this.decor,
+    this.figure,
     required this.open,
     required this.picked,
     required this.target,
@@ -521,19 +543,21 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Progress.instance;
     final item = decor == null ? null : p.decorRules.byId(p.decor[decor!].id);
-    final figure = item == null
+    final figure = item == null || this.figure == Rect.zero
         ? null
         : LayoutBuilder(
             builder: (context, box) {
-              // La figurita parada en el medio de la parcela, más alta que ella.
-              final fw = box.maxWidth * (0.55 + item.size * 2.2);
+              // La figurita parada en el medio de la parcela, más alta que ella;
+              // las grandes, en el medio de su bloque de 2×2.
+              final area = this.figure ?? Offset.zero & box.biggest;
+              final fw = item.big ? area.width * (0.5 + item.size * 0.9) : area.width * (0.55 + item.size * 2.2);
               final fh = fw * item.aspect;
               return Stack(
                 clipBehavior: Clip.none,
                 children: [
                   Positioned(
-                    left: (box.maxWidth - fw) / 2,
-                    top: box.maxHeight * 0.78 - fh,
+                    left: area.left + (area.width - fw) / 2,
+                    top: area.top + area.height * 0.78 - fh,
                     width: fw,
                     height: fh,
                     child: IgnorePointer(
@@ -591,7 +615,11 @@ class _Cell extends StatelessWidget {
     }
     if (!open) return body;
     return DragTarget<Object>(
-      onWillAcceptWithDetails: (d) => d.data is String ? decor == null : d.data != decor,
+      onWillAcceptWithDetails: (d) => switch (d.data) {
+        final String id => decor == null && p.fitsAt(p.decorRules.byId(id)?.span ?? 1, side, cell),
+        final int i => i != decor && p.canMove(i, cell),
+        _ => false,
+      },
       onAcceptWithDetails: (d) => switch (d.data) {
         final String id => onDropNew(id),
         final int i => onDropMove(i),
@@ -888,6 +916,7 @@ class _AerialBoardState extends State<_AerialBoard> {
         }
         final cell = 1.05 * k;
         final cells = p.modelRules.cells;
+        Rect rectOf(int c) => Rect.fromCenter(center: map(world.slot(side, c)), width: cell, height: cell);
         return ClipRRect(
           borderRadius: BorderRadius.circular(18),
           child: InteractiveViewer(
@@ -905,15 +934,16 @@ class _AerialBoardState extends State<_AerialBoard> {
                   Positioned.fill(child: CustomPaint(painter: _AerialPainter(world, side, zone, k))),
                   for (var c = 0; c < cells; c++)
                     Positioned.fromRect(
-                      rect: Rect.fromCenter(center: map(world.slot(side, c)), width: cell, height: cell),
+                      rect: rectOf(c),
                       child: _Cell(
                         key: ValueKey('cell$side.$c'),
                         side: side,
                         cell: c,
                         decor: p.decorAt(side, c),
+                        figure: _figureArea(side, c, rectOf),
                         open: p.parcelOpen(side, c),
                         picked: widget.picked != null && p.decorAt(side, c) == widget.picked,
-                        target: widget.holding != null && p.parcelOpen(side, c) && p.decorAt(side, c) == null,
+                        target: _isTarget(widget.holding, side, c),
                         onTap: () => widget.onTap(c),
                         onDropNew: (id) => widget.onDropNew(id, c),
                         onDropMove: (i) => widget.onDropMove(i, c),
@@ -1036,4 +1066,25 @@ class _AerialPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_AerialPainter old) => old.side != side || old.k != k || old.bounds != bounds;
+}
+
+/// Si la parcela [c] de [side] se marca para soltar lo que se tiene en la
+/// mano ([holding]): libre y con lugar para su bloque.
+bool _isTarget(String? holding, int side, int c) {
+  if (holding == null) return false;
+  final p = Progress.instance;
+  return p.decorAt(side, c) == null && p.fitsAt(p.decorRules.byId(holding)?.span ?? 1, side, c);
+}
+
+/// Dónde pinta [c] la figurita de lo que la ocupa: null, en la parcela; para
+/// una pieza grande, la última parcela del bloque (la de adelante, que se
+/// pinta encima) la pinta sobre todo el bloque y las otras no ([Rect.zero]).
+Rect? _figureArea(int side, int c, Rect Function(int) rectOf) {
+  final p = Progress.instance;
+  final i = p.decorAt(side, c);
+  if (i == null) return null;
+  final cells = p.cellsOf(p.decor[i]);
+  if (cells.length < 2) return null;
+  if (c != cells.last) return Rect.zero;
+  return cells.map(rectOf).reduce((a, b) => a.expandToInclude(b)).shift(-rectOf(c).topLeft);
 }

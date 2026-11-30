@@ -552,7 +552,7 @@ class MiradorViewState extends State<MiradorView> with SingleTickerProviderState
           if (d.side != null && d.cell != null)
             if (p.decorRules.byId(d.id) case final item?)
               PanoThing(
-                pos: world.slot(d.side!, d.cell!),
+                pos: world.spot(d.side!, p.cellsOf(d)),
                 width: item.size * world.decorScale,
                 aspect: item.aspect,
                 decor: d.id,

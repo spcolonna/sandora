@@ -171,7 +171,7 @@ class _GardenScreenState extends State<GardenScreen> with WidgetsBindingObserver
       final area = view.world.decorAreas[focus.side];
       return _mirador.lookAt(area.center);
     }
-    _mirador.lookAt(view.world.slot(d.side!, d.cell!), glow: PanoTarget(PanoHit.decor, index: focus.index));
+    _mirador.lookAt(view.world.spot(d.side!, p.cellsOf(d)), glow: PanoTarget(PanoHit.decor, index: focus.index));
   }
 
   Timer? _tick, _fadeTick;

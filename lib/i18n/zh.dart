@@ -530,4 +530,5 @@ const zh = <String, String>{
   'game.error': '这个游戏无法打开。',
   'game.errorBack': '返回庭园',
   'sendero.restingFor': '休息 {n} 分钟',
+  'model.big': '这件很大：需要2×2块空地',
 };

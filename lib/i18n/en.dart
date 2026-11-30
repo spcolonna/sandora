@@ -530,4 +530,5 @@ const en = <String, String>{
   'game.error': 'This game couldn\'t open.',
   'game.errorBack': 'Back to the garden',
   'sendero.restingFor': 'Resting {n} min',
+  'model.big': 'This one is big: it needs a free 2×2 block of plots',
 };

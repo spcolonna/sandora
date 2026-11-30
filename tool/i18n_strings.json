@@ -3701,5 +3701,12 @@
   "pt": "Descansa {n} min",
   "ja": "休憩 あと{n}分",
   "zh": "休息 {n} 分钟"
+ },
+ "model.big": {
+  "es": "Esta es grande: necesita 2×2 parcelas libres",
+  "en": "This one is big: it needs a free 2×2 block of plots",
+  "pt": "Esta é grande: precisa de 2×2 lotes livres",
+  "ja": "大きな飾り：空いた2×2の区画が必要です",
+  "zh": "这件很大：需要2×2块空地"
  }
 }
