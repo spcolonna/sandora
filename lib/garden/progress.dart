@@ -183,6 +183,10 @@ class Progress extends ChangeNotifier {
   /// Días distintos en que se abrió el jardín: destraban minijuegos (GDD).
   int daysPlayed = 0;
   int _lastDay = -1;
+
+  /// Días seguidos entrando al jardín (faltar `streak.graceDays` no la corta).
+  int loginStreak = 0;
+  int _streakLast = -1, _streakGiftDay = -1;
   late Map<String, num> _unlockDays, _unlockLevels;
 
   /// Minijuegos que abre una zona con otro id (Ensō abre la caligrafía).
@@ -496,6 +500,9 @@ class Progress extends ChangeNotifier {
     ensoInk = ink == null ? null : [for (final v in jsonDecode(ink) as List) (v as num).toDouble()];
     daysPlayed = _prefs.getInt('days.played') ?? 0;
     _lastDay = _prefs.getInt('days.last') ?? -1;
+    loginStreak = _prefs.getInt('login.streak') ?? 0;
+    _streakLast = _prefs.getInt('login.last') ?? -1;
+    _streakGiftDay = _prefs.getInt('login.gift') ?? -1;
     unlocksSeen = (_prefs.getStringList('unlocks.seen') ?? []).toSet();
     countDay(now);
     // Una sesión que ya cumplió su tiempo con la app cerrada se cobra al abrir;
@@ -518,6 +525,8 @@ class Progress extends ChangeNotifier {
     advanceGuide(Guide.done);
     pebbles = 5000;
     lotus = 20;
+    expansions.addAll(modelRules.patios.keys);
+    _prefs.setStringList('expansions', expansions.toList());
     for (final e in essences.keys) {
       essences[e] = 500;
     }
@@ -631,11 +640,47 @@ class Progress extends ChangeNotifier {
   /// Suma el día de hoy a los días de juego, una sola vez por día.
   void countDay(DateTime now) {
     final today = _dayIndex(now);
+    if (today != _streakLast) {
+      final gap = today - _streakLast;
+      loginStreak = _streakLast >= 0 && gap > 0 && gap <= 1 + _streakRules.i('graceDays') ? loginStreak + 1 : 1;
+      _streakLast = today;
+      _prefs.setInt('login.streak', loginStreak);
+      _prefs.setInt('login.last', today);
+      notifyListeners();
+    }
     if (today == _lastDay) return;
     _lastDay = today;
     daysPlayed++;
     _prefs.setInt('days.last', today);
     _prefs.setInt('days.played', daysPlayed);
+  }
+
+  BalanceSection get _streakRules => economy.balance.section('streak');
+
+  /// Los regalos de la racha, en ciclo (el día n de la racha da el n-ésimo).
+  List<Map<String, int>> get streakGifts => [
+    for (final g in _streakRules.raw('gifts') as List)
+      {for (final e in (g as Map).entries) e.key as String: (e.value as num).round()},
+  ];
+
+  /// El regalo del día de la racha [day] (1, 2, ...).
+  Map<String, int> streakGiftFor(int day) => streakGifts[(day - 1) % streakGifts.length];
+
+  /// Si el regalo de hoy de la racha espera que se lo reciba.
+  bool get streakGiftReady => loginStreak > 0 && _streakGiftDay != _streakLast;
+
+  /// Recibe el regalo de hoy de la racha; devuelve qué dio (null si ya se recibió).
+  Map<String, int>? claimStreakGift() {
+    if (!streakGiftReady) return null;
+    final gift = streakGiftFor(loginStreak);
+    for (final e in gift.entries) {
+      _addTo(e.key, e.value);
+    }
+    _streakGiftDay = _streakLast;
+    _prefs.setInt('login.gift', _streakGiftDay);
+    _saveWallet();
+    notifyListeners();
+    return gift;
   }
 
   /// Para probar: `--dart-define=SANDORA_DAY=5` juega como si fuera el día 5
@@ -931,6 +976,10 @@ class Progress extends ChangeNotifier {
     // queda ninguna abierta, se abre la más cercana sin cobrar (lo ya armado
     // no se pierde).
     var moved = false;
+    Set<int> openIn(int side) => {
+      for (var c = 0; c < modelRules.cells; c++)
+        if (parcelOpen(side, c)) c,
+    };
     for (final d in decor) {
       if (!d.placed || (d.cell != null && decorAt(d.side!, d.cell!) == decor.indexOf(d))) continue;
       final side = d.side!.clamp(0, ModelRules.sides - 1);
@@ -938,7 +987,7 @@ class Progress extends ChangeNotifier {
         for (final o in decor)
           if (o != d && o.side == side) ...cellsOf(o),
       };
-      final open = parcels[side].difference(taken);
+      final open = openIn(side).difference(taken);
       final free = open.isNotEmpty ? open : {for (var c = 0; c < modelRules.cells; c++) c}.difference(taken);
       if (free.isEmpty) {
         d.side = d.cell = null;
@@ -949,29 +998,41 @@ class Progress extends ChangeNotifier {
       }
       moved = true;
     }
+    // Lo que ya estaba puesto en una parcela que ahora se abre con un patio
+    // (de cuando estaban todas abiertas) se queda ahí: esa parcela se abre.
+    for (final d in decor) {
+      if (!d.placed) continue;
+      for (final c in cellsOf(d)) {
+        if (!parcelOpen(d.side!, c)) {
+          parcels[d.side!].add(c);
+          moved = true;
+        }
+      }
+    }
     // Las piezas grandes toman 2×2: si su bloque no entra o pisa a otra, se
     // corren al bloque libre más cercano; si no hay, vuelven a la caja.
     for (final d in decor) {
       final span = spanOf(d);
       if (!d.placed || span == 1) continue;
       final side = d.side!, at = d.cell ?? 0;
-      bool ok(int a) {
+      bool free(int a) {
         final b = modelRules.block(a, span);
-        return b.isNotEmpty &&
-            b.every(
-              (c) => parcelOpen(side, c) && !decor.any((o) => o != d && o.side == side && cellsOf(o).contains(c)),
-            );
+        return b.isNotEmpty && b.every((c) => !decor.any((o) => o != d && o.side == side && cellsOf(o).contains(c)));
       }
 
+      bool open(int a) => modelRules.block(a, span).every((c) => parcelOpen(side, c));
       int dist(int a) =>
           (modelRules.col(a) - modelRules.col(at)).abs() + (modelRules.row(a) - modelRules.row(at)).abs();
       final first = modelRules.anchorFor(at, span);
-      if (d.cell == first && ok(first)) continue;
+      if (d.cell == first && free(first) && open(first)) continue;
+      // Primero un bloque libre y abierto; si no hay, el libre más cercano, que
+      // se abre (lo ya armado no se pierde).
       final options = [first, ...List.generate(modelRules.cells, (c) => c)..sort((a, b) => dist(a) - dist(b))];
-      final to = options.where(ok).firstOrNull;
+      final to = options.where((a) => free(a) && open(a)).firstOrNull ?? options.where(free).firstOrNull;
       if (to == null) {
         d.side = d.cell = null;
       } else {
+        parcels[side].addAll(modelRules.block(to, span));
         _setCell(d, side, to);
       }
       moved = true;
@@ -993,27 +1054,16 @@ class Progress extends ChangeNotifier {
       ..y = y;
   }
 
-  bool parcelOpen(int side, int cell) => modelRules.openAll || parcels[side].contains(cell);
+  /// Abierta si viene abierta, si la abrió una ampliación de patio o si se
+  /// abrió para no perder algo ya puesto.
+  bool parcelOpen(int side, int cell) =>
+      modelRules.openAll || parcels[side].contains(cell) || parcelPatio(cell) == null;
 
-  /// Cuántas parcelas se compraron en este jardín (las del comienzo no cuentan).
-  int get parcelsBought => parcels.fold(0, (n, s) => n + s.difference(modelRules.start.toSet()).length);
-
-  Map<String, int> parcelCost(int side) => modelRules.cost(parcelsBought, modelRules.cells - parcels[side].length);
-
-  bool canBuyParcel(int side, int cell) =>
-      !parcelOpen(side, cell) && parcelCost(side).entries.every((c) => walletOf(c.key) >= c.value);
-
-  /// Abre la parcela [cell] de la vista [side], pagándola.
-  bool buyParcel(int side, int cell) {
-    if (!canBuyParcel(side, cell)) return false;
-    for (final c in parcelCost(side).entries) {
-      _addTo(c.key, -c.value);
-    }
-    parcels[side].add(cell);
-    _saveParcels();
-    _saveWallet();
-    notifyListeners();
-    return true;
+  /// La ampliación de patio que falta para abrir [cell] (null si ya está abierta
+  /// por patio o viene abierta).
+  String? parcelPatio(int cell) {
+    final id = modelRules.patioFor(cell);
+    return id == null || expansions.contains(id) ? null : id;
   }
 
   /// Lado del bloque que ocupa la decoración [d] (2 para las piezas grandes).
@@ -1673,11 +1723,7 @@ class Progress extends ChangeNotifier {
   /// Registra una partida terminada de [game] y paga la recompensa. Las metas
   /// del día que se cumplieron quedan en [lastRunGoals].
   Reward finishRun(String game, int stars, {bool record = false, DateTime? now}) {
-    // Durante la guía del comienzo se juega seguido: el descanso empieza después.
-    if (restsAfterPlay(game) && guideStep >= Guide.decor) {
-      _restUntil[game] = (now ?? DateTime.now()).add(Duration(minutes: _rest.i('minutes'))).millisecondsSinceEpoch;
-      _prefs.setString('rest', jsonEncode(_restUntil));
-    }
+    final clock = now ?? DateTime.now();
     now ??= gardenNow();
     if (guideStep == Guide.play) advanceGuide(Guide.market);
     if (guideStep == Guide.tryRain && game == 'rain') advanceGuide(Guide.level3);
@@ -1699,6 +1745,10 @@ class Progress extends ChangeNotifier {
     }
     final run = (_plays[game] ?? 0) + 1;
     _plays[game] = run;
+    if (restsAfterPlay(game) && run >= _restFreeRuns && restStarted) {
+      _restUntil[game] = clock.add(Duration(minutes: _rest.i('minutes'))).millisecondsSinceEpoch;
+      _prefs.setString('rest', jsonEncode(_restUntil));
+    }
     final base = economy.reward(game, stars, run);
     // Un lugar mejorado rinde más Piedritas.
     final reward = Reward(
@@ -1737,8 +1787,22 @@ class Progress extends ChangeNotifier {
 
   BalanceSection get _rest => economy.balance.section('rest');
 
-  /// [game] descansa un rato después de cada partida.
+  /// [game] descansa un rato después de jugarlo (ver [restStarted]).
   bool restsAfterPlay(String game) => _rest.strings('games').contains(game);
+
+  /// Si ya hay descansos: no durante la guía del comienzo ni los primeros
+  /// días, cuando se juega seguido para engancharse.
+  bool get restStarted => guideStep >= Guide.decor && playDay >= _rest.i('fromDay');
+
+  int get _restFreeRuns => _rest.i('runsBeforeRest');
+
+  /// El próximo lugar que termina de descansar (para avisar), o null.
+  (String, DateTime)? nextRestEnd({DateTime? now}) {
+    final t = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final next = _restUntil.entries.where((e) => e.value > t && gameUnlocked(e.key)).toList()
+      ..sort((a, b) => a.value - b.value);
+    return next.isEmpty ? null : (next.first.key, DateTime.fromMillisecondsSinceEpoch(next.first.value));
+  }
 
   /// Cuánto le falta a [game] para poder jugarse de nuevo (cero si ya está).
   Duration restLeft(String game, {DateTime? now}) {

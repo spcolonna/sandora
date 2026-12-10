@@ -94,7 +94,7 @@ class SimResult {
 
   /// Decoraciones compradas (día de la primera y total) y Piedritas gastadas en ellas.
   int? firstDecorDay;
-  int decorBought = 0, decorPebbles = 0, parcelsBought = 0, parcelPebbles = 0;
+  int decorBought = 0, decorPebbles = 0;
   late Map<String, int> end;
   late int level;
 
@@ -129,8 +129,6 @@ Future<SimResult> simulate(Balance balance, Profile profile, {int days = 60, int
   final start = DateTime(2026, 11, 2);
   final p = Progress.instance;
   await p.load(balance, now: start);
-  // Se simula la economía de la versión final: las parcelas se compran.
-  p.modelRules.openAll = false;
   final weather = WeatherRules(balance);
   final games = [for (final m in minigames) m.id];
   final r = SimResult(profile, days);
@@ -182,28 +180,14 @@ Future<SimResult> simulate(Balance balance, Profile profile, {int days = 60, int
     }
   }
 
-  /// La pone en la Maqueta: en la primera parcela libre o, si no queda
-  /// ninguna, abre una con Piedritas si alcanza sin tocar lo guardado.
-  void place(String id, Map<String, int> keep) {
+  /// La pone en la Maqueta, en la primera parcela libre (si no queda ninguna,
+  /// queda en la caja hasta ampliar el patio).
+  void place(String id) {
     final m = p.modelRules;
     for (var side = 0; side < ModelRules.sides; side++) {
       for (var c = 0; c < m.cells; c++) {
-        if (p.parcelOpen(side, c) && p.decorAt(side, c) == null) {
-          p.placeDecor(id, side, c);
-          return;
-        }
+        if (p.parcelOpen(side, c) && p.decorAt(side, c) == null && p.placeDecor(id, side, c) != null) return;
       }
-    }
-    for (var side = 0; side < ModelRules.sides; side++) {
-      final cost = p.parcelCost(side);
-      final pebbles = cost['pebbles'];
-      if (pebbles == null || p.pebbles - pebbles < (keep['pebbles'] ?? 0)) continue;
-      final c = [for (var c = 0; c < m.cells; c++) c].firstWhere((c) => !p.parcelOpen(side, c));
-      if (!p.buyParcel(side, c)) continue;
-      r.parcelsBought++;
-      r.parcelPebbles += pebbles;
-      p.placeDecor(id, side, c);
-      return;
     }
   }
 
@@ -226,7 +210,7 @@ Future<SimResult> simulate(Balance balance, Profile profile, {int days = 60, int
     r.firstDecorDay ??= day + 1;
     r.decorBought++;
     r.decorPebbles += cost;
-    place(d.id, keep);
+    place(d.id);
   }
 
   for (var day = 0; day < days; day++) {
@@ -351,9 +335,6 @@ String report(Balance balance, List<List<SimResult>> runs) {
     '${'decoraciones'.padRight(16)}${[for (final rs in runs) cell(median(rs.map((r) => r.decorBought))).padLeft(10)].join()}',
   );
   b.writeln(
-    '${'parcelas'.padRight(16)}${[for (final rs in runs) cell(median(rs.map((r) => r.parcelsBought))).padLeft(10)].join()}',
-  );
-  b.writeln(
     '${'nivel final'.padRight(16)}${[for (final rs in runs) cell(median(rs.map((r) => r.level))).padLeft(10)].join()}',
   );
 
@@ -370,7 +351,7 @@ String report(Balance balance, List<List<SimResult>> runs) {
     }
     b.writeln(
       '  Al final: ${[for (final k in wallet) '$k ${r.end[k]}'].join(', ')}; lotos gastados ${r.lotusSpent}; '
-      'en decoraciones ${r.decorPebbles} piedritas, en ${r.parcelsBought} parcelas ${r.parcelPebbles}',
+      'en decoraciones ${r.decorPebbles} piedritas',
     );
     if (r.blockedBy.isNotEmpty) {
       b.writeln('  Días con el nivel pero sin la plata:');

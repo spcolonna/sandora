@@ -10,6 +10,7 @@ import '../fx/reward_flight.dart';
 import '../fx/sfx.dart';
 import '../theme/palette.dart';
 import 'currency.dart';
+import 'glass.dart';
 import 'washi.dart';
 
 /// El texto de una meta del día ("Jugá 3 partidas").
@@ -42,6 +43,63 @@ Widget _gives(GoalDef g, {double scale = 0.85}) => Wrap(
       ),
   ],
 );
+
+/// Las metas del día a la vista en el jardín: la próxima que falta con su
+/// avance y tres puntos que se llenan. Se toca para verlas todas.
+class DailyGoalsChip extends StatelessWidget {
+  const DailyGoalsChip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Progress.instance;
+    final goals = p.goalsToday();
+    final next = goals.where((g) => !p.goalDone(g)).firstOrNull;
+    final fresh = p.goalsUnseen();
+    return Pressable(
+      tapVolume: 0.35,
+      onTap: () => showDailyGoalsSheet(context),
+      child: Glass(
+        radius: BorderRadius.circular(16),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 200),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                next == null ? Icons.check_circle_rounded : _iconOf(next),
+                size: 16,
+                color: fresh || next == null ? Palette.lantern : Palette.dusk,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  next == null ? tr('daily.allDone') : '${dailyLabel(next)} · ${p.goalProgress(next)}/${next.target}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: 6),
+              for (final g in goals)
+                AnimatedContainer(
+                  duration: Calm.appear,
+                  margin: const EdgeInsets.only(left: 3),
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: p.goalDone(g) ? Palette.lantern : Colors.transparent,
+                    border: Border.all(color: Palette.lantern, width: 1.2),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Las metas del día debajo de la próxima meta: tres puntos que se llenan.
 /// Se toca para verlas. Si las de hoy todavía no se miraron, brilla suave.

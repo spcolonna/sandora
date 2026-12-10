@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sandora/garden/decor.dart';
+import 'package:sandora/garden/levels.dart';
 import 'package:sandora/garden/progress.dart';
 
 import '../helpers.dart';
@@ -26,15 +28,38 @@ void main() {
     return p;
   }
 
-  test('en la etapa de prueba todas las parcelas vienen abiertas', () async {
+  Expansion patio(Progress p, String id) => p.levels.expansions.firstWhere((e) => e.id == id);
+
+  test('sin ampliar el patio solo está el bloque del medio; cada patio abre lo suyo en las tres vistas', () async {
     final p = Progress.instance;
     await p.load(balance);
-    expect(p.modelRules.openAll, isTrue);
+    final m = p.modelRules;
+    expect(m.openAll, isFalse);
     for (var s = 0; s < ModelRules.sides; s++) {
-      for (var c = 0; c < p.modelRules.cells; c++) {
-        expect(p.parcelOpen(s, c), isTrue);
-        expect(p.canBuyParcel(s, c), isFalse, reason: 'no se cobra lo que ya está abierto');
+      for (var c = 0; c < m.cells; c++) {
+        expect(p.parcelOpen(s, c), m.start.contains(c), reason: '$s/$c');
       }
+    }
+    expect(p.parcelPatio(m.patios['patio1']!.first), 'patio1');
+    expect(p.parcelPatio(m.start.first), isNull);
+    p.calm = p.levels.calmToReach(20);
+    p.pebbles = 100000;
+    for (final e in p.essences.keys) {
+      p.essences[e] = 10000;
+    }
+    expect(p.buyExpansion(patio(p, 'patio1')), isTrue);
+    for (var s = 0; s < ModelRules.sides; s++) {
+      for (final c in m.patios['patio1']!) {
+        expect(p.parcelOpen(s, c), isTrue);
+      }
+      for (final c in m.patios['patio2']!) {
+        expect(p.parcelOpen(s, c), isFalse);
+      }
+    }
+    expect(p.buyExpansion(patio(p, 'patio2')), isTrue);
+    await p.load(balance);
+    for (var c = 0; c < m.cells; c++) {
+      expect(p.parcelOpen(1, c), isTrue, reason: 'se guarda');
     }
   });
 
@@ -54,50 +79,14 @@ void main() {
       }
     }
     expect(m.start.every((c) => c >= 0 && c < m.cells), isTrue);
-    expect(m.cells - m.start.length, greaterThan(m.lotusLast));
-  });
-
-  test('cada vista empieza con sus parcelas abiertas; las demás cuestan, cada vez más, y las últimas, lotos', () async {
-    final p = await rich();
-    final m = p.modelRules;
-    for (var s = 0; s < ModelRules.sides; s++) {
-      expect(p.parcels[s], m.start.toSet());
+    final all = [...m.start, for (final cells in m.patios.values) ...cells];
+    expect(all.toSet().length, all.length, reason: 'cada parcela la abre uno solo');
+    expect(all.toSet(), {for (var c = 0; c < m.cells; c++) c}, reason: 'con los dos patios se abren todas');
+    expect(m.block(m.start.reduce(min), 2).toSet(), m.start.toSet(), reason: 'al empezar entra una grande');
+    final ids = LevelRules(balance).expansions.map((e) => e.id);
+    for (final id in m.patios.keys) {
+      expect(ids, contains(id));
     }
-    final locked = [
-      for (var c = 0; c < m.cells; c++)
-        if (!p.parcelOpen(0, c)) c,
-    ];
-    var last = 0;
-    for (final (k, c) in locked.indexed) {
-      final cost = p.parcelCost(0);
-      final lotusOne = locked.length - k <= m.lotusLast;
-      if (lotusOne) {
-        expect(cost, {'lotus': m.lotus}, reason: 'parcela $c');
-      } else {
-        expect(cost['pebbles']!, greaterThanOrEqualTo(last), reason: 'parcela $c');
-        expect(cost['pebbles']! % 5, 0);
-        last = cost['pebbles']!;
-      }
-      expect(p.buyParcel(0, c), isTrue);
-      expect(p.buyParcel(0, c), isFalse, reason: 'ya está abierta');
-    }
-    expect(p.parcels[0].length, m.cells);
-    expect(
-      p.parcelCost(1)['pebbles'],
-      greaterThan(m.pebbles),
-      reason: 'lo comprado en otra vista también sube el precio',
-    );
-    await p.load(balance);
-    expect(p.parcels[0].length, m.cells, reason: 'se guarda');
-  });
-
-  test('sin monedas no se abre', () async {
-    final p = await rich();
-    final c = [for (var c = 0; c < p.modelRules.cells; c++) c].firstWhere((c) => !p.parcelOpen(0, c));
-    p.pebbles = 0;
-    expect(p.canBuyParcel(0, c), isFalse);
-    expect(p.buyParcel(0, c), isFalse);
-    expect(p.parcelOpen(0, c), isFalse);
   });
 
   test('no se pone en una parcela cerrada ni ocupada; mover a una ocupada las intercambia', () async {
@@ -119,15 +108,29 @@ void main() {
 
   test('las parcelas son de cada jardín', () async {
     final p = await rich();
-    final c = [for (var c = 0; c < p.modelRules.cells; c++) c].firstWhere((c) => !p.parcelOpen(0, c));
-    p.buyParcel(0, c);
+    final c = p.modelRules.patios['patio1']!.first;
+    expect(p.buyExpansion(patio(p, 'patio1')), isTrue);
+    expect(p.parcelOpen(0, c), isTrue);
     p.lotus = p.gardenCost;
     expect(await p.buyGarden(), isTrue);
-    p.modelRules.openAll = false;
     expect(p.parcelOpen(0, c), isFalse);
     await p.switchGarden(0);
-    p.modelRules.openAll = false;
     expect(p.parcelOpen(0, c), isTrue);
+  });
+
+  test('lo que estaba puesto donde ahora hace falta un patio se queda ahí', () async {
+    final m = ModelRules(balance);
+    final back = m.patios['patio2']!.first;
+    SharedPreferences.setMockInitialValues({
+      'decor': jsonEncode([
+        ['step', 0, 500, 800, back],
+      ]),
+    });
+    final p = Progress.instance;
+    await p.load(balance);
+    expect(p.decor.single.cell, back);
+    expect(p.parcelOpen(0, back), isTrue);
+    expect(p.parcelOpen(1, back), isFalse, reason: 'solo esa');
   });
 
   test('lo puesto antes de la maqueta pasa a la parcela libre más cercana, sin perder nada', () async {

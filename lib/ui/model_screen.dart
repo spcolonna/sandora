@@ -10,6 +10,7 @@ import '../garden/progress.dart';
 import '../garden/mirador.dart';
 import '../i18n/i18n.dart';
 import 'decor_tray.dart';
+import 'expansions_sheet.dart';
 import 'garden/garden_scene.dart';
 import 'garden/garden_view.dart';
 import 'fx/sfx.dart';
@@ -132,7 +133,7 @@ class _ModelScreenState extends State<ModelScreen> {
   void _tapCell(int cell) {
     final here = p.decorAt(_side, cell);
     if (!p.parcelOpen(_side, cell)) {
-      _buyParcel(cell);
+      _lockedParcel(cell);
       return;
     }
     if (_holding != null && here == null) {
@@ -147,33 +148,22 @@ class _ModelScreenState extends State<ModelScreen> {
     });
   }
 
-  Future<void> _buyParcel(int cell) async {
+  /// Una parcela cerrada: dice qué ampliación de patio la abre y lleva ahí.
+  Future<void> _lockedParcel(int cell) async {
     SoundBoard.instance.play(Sfx.uiTap, volume: 0.4);
-    final cost = p.parcelCost(_side);
-    final can = p.canBuyParcel(_side, cell);
+    final patio = p.parcelPatio(cell);
+    if (patio == null) return;
     final yes = await showWashiDialog<bool>(
       context,
-      title: tr('model.parcelTitle'),
+      title: tr('model.parcelPatio', {'patio': tr('exp.$patio.name')}),
       actions: [
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 12,
-          children: [for (final c in cost.entries) CurrencyChip.of(c.key, c.value)],
-        ),
-        const SizedBox(height: 10),
-        InkButton(
-          label: tr(can ? 'model.parcelBuy' : 'decor.needMore'),
-          onPressed: can ? () => Navigator.of(context, rootNavigator: true).pop(true) : null,
-        ),
+        InkButton(label: tr('model.parcelSee'), onPressed: () => Navigator.of(context, rootNavigator: true).pop(true)),
         InkButton.quiet(label: tr('common.cancel'), onPressed: () => Navigator.of(context, rootNavigator: true).pop()),
       ],
     );
     if (yes != true || !mounted) return;
-    if (p.buyParcel(_side, cell)) {
-      SoundBoard.instance.play(Sfx.good, volume: 0.55);
-      Haptics.light();
-      setState(() {});
-    }
+    await showExpansionsSheet(context);
+    if (mounted) setState(() {});
   }
 
   void _store() {
@@ -591,7 +581,15 @@ class _Cell extends StatelessWidget {
                         size: 30,
                         color: Palette.ink.withValues(alpha: 0.45),
                       ),
-                      _CostLine(p.parcelCost(side)),
+                      if (p.parcelPatio(cell) case final patio?)
+                        Text(
+                          tr('exp.$patio.name'),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Palette.ink.withValues(alpha: 0.55),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -634,33 +632,6 @@ class _Cell extends StatelessWidget {
         ),
         child: body,
       ),
-    );
-  }
-}
-
-class _CostLine extends StatelessWidget {
-  final Map<String, int> cost;
-  const _CostLine(this.cost);
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Progress.instance;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final c in cost.entries) ...[
-          SizedBox(width: 14, height: 14, child: FittedBox(child: CurrencyIcon(c.key))),
-          const SizedBox(width: 2),
-          Text(
-            '${c.value}',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: p.walletOf(c.key) >= c.value ? Palette.ink : const Color(0xFFB0503C),
-            ),
-          ),
-        ],
-      ],
     );
   }
 }

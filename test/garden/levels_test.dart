@@ -110,17 +110,21 @@ void main() {
       await p.load(balance, now: DateTime(2026, 10, 27, 10));
       expect(p.daysPlayed, 1);
       expect(p.gameUnlocked('sand'), isTrue);
-      expect(p.gameUnlocked('shishi'), isFalse);
+      expect(p.gameUnlocked('leaves'), isFalse);
       p.countDay(DateTime(2026, 10, 27, 22));
       expect(p.daysPlayed, 1, reason: 'el mismo día no suma');
       // Un día sin jugar no cuenta: el siguiente que se abre es el día 2.
       await p.load(balance, now: DateTime(2026, 10, 29, 9));
       expect(p.daysPlayed, 2);
+      expect(p.gameUnlocked('leaves'), isTrue);
+      expect(p.gameUnlocked('moss'), isFalse);
+      expect(p.gameUnlocked('shishi'), isFalse, reason: 'el Shishi lo abre el nivel 4');
+      expect(p.newUnlocks(['sand', 'leaves', 'moss']), ['leaves']);
+      p.markUnlocksSeen(['leaves']);
+      expect(p.newUnlocks(['leaves']), isEmpty);
+      p.calm = p.levels.calmToReach(4);
       expect(p.gameUnlocked('shishi'), isTrue);
-      expect(p.gameUnlocked('leaves'), isFalse);
-      expect(p.newUnlocks(['sand', 'shishi', 'leaves']), ['shishi']);
-      p.markUnlocksSeen(['shishi']);
-      expect(p.newUnlocks(['shishi']), isEmpty);
+      expect(p.gamesAtLevel(4), contains('shishi'));
     });
 
     test('el Estanque de lotos se abre al comprar el Estanque', () async {

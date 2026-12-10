@@ -413,11 +413,11 @@
   "zh": "庭院 I"
  },
  "exp.patio1.desc": {
-  "es": "El jardín crece: entran 6 decoraciones más en cada vista",
-  "en": "The garden grows: 6 more decorations fit in each view",
-  "pt": "O jardim cresce: cabem mais 6 decorações em cada vista",
-  "ja": "庭が広がり、各エリアに飾りが6個多く置ける",
-  "zh": "庭院变大：每个区域可多摆6件装饰"
+  "es": "Abre 4 parcelas más en cada zona de la Maqueta",
+  "en": "Opens 4 more plots in every area of the Model",
+  "pt": "Abre mais 4 lotes em cada área da Maquete",
+  "ja": "ミニチュア庭の各エリアに区画がさらに4つ開きます",
+  "zh": "在模型的每个区域再开放4块地"
  },
  "exp.patio2.name": {
   "es": "Patio II",
@@ -427,11 +427,11 @@
   "zh": "庭院 II"
  },
  "exp.patio2.desc": {
-  "es": "El jardín ocupa todo el terreno: 6 decoraciones más en cada vista",
-  "en": "The garden fills the whole grounds: 6 more decorations in each view",
-  "pt": "O jardim ocupa todo o terreno: mais 6 decorações em cada vista",
-  "ja": "庭が敷地いっぱいに。各エリアに飾りが6個多く置ける",
-  "zh": "庭院占满整块土地：每个区域再多摆6件装饰"
+  "es": "Abre las últimas 4 parcelas de cada zona de la Maqueta",
+  "en": "Opens the last 4 plots in every area of the Model",
+  "pt": "Abre os últimos 4 lotes de cada área da Maquete",
+  "ja": "ミニチュア庭の各エリアの最後の4区画が開きます",
+  "zh": "开放模型每个区域的最后4块地"
  },
  "exp.pond.name": {
   "es": "Estanque",
@@ -3353,25 +3353,11 @@
   "zh": "点空地块摆放（也可以拖过去）"
  },
  "model.full": {
-  "es": "No quedan parcelas libres en esta zona: abrí otra o guardá algo",
-  "en": "No free plots here: open another or put something away",
-  "pt": "Não há lotes livres aqui: abra outro ou guarde algo",
-  "ja": "ここに空き区画がありません。区画を開くか、何かしまおう",
-  "zh": "这里没有空地块了：开一块新的或收起一些物品"
- },
- "model.parcelTitle": {
-  "es": "¿Abrir esta parcela?",
-  "en": "Open this plot?",
-  "pt": "Abrir este lote?",
-  "ja": "この区画を開く？",
-  "zh": "开放这块地？"
- },
- "model.parcelBuy": {
-  "es": "Abrir",
-  "en": "Open",
-  "pt": "Abrir",
-  "ja": "開く",
-  "zh": "开放"
+  "es": "No quedan parcelas libres en esta zona: ampliá el patio o guardá algo",
+  "en": "No free plots left in this area: expand the courtyard or store something",
+  "pt": "Não há lotes livres nesta área: amplie o pátio ou guarde algo",
+  "ja": "このエリアに空き区画がありません。中庭を広げるか、何かをしまってください",
+  "zh": "这个区域没有空地了：扩建庭院或收起一些东西"
  },
  "model.see": {
   "es": "Ver en el jardín",
@@ -3708,5 +3694,54 @@
   "pt": "Esta é grande: precisa de 2×2 lotes livres",
   "ja": "大きな飾り：空いた2×2の区画が必要です",
   "zh": "这件很大：需要2×2块空地"
+ },
+ "model.parcelPatio": {
+  "es": "Esta parcela se abre con {patio}",
+  "en": "This plot opens with {patio}",
+  "pt": "Este lote abre com {patio}",
+  "ja": "この区画は{patio}で開きます",
+  "zh": "这块地需要{patio}才能开放"
+ },
+ "model.parcelSee": {
+  "es": "Ver ampliaciones",
+  "en": "See expansions",
+  "pt": "Ver ampliações",
+  "ja": "拡張を見る",
+  "zh": "查看扩建"
+ },
+ "reminder.rest": {
+  "es": "{game} ya descansó: te espera para otra partida",
+  "en": "{game} has rested: it's ready for another round",
+  "pt": "{game} já descansou: está pronto para outra partida",
+  "ja": "{game}がひと休みを終えました。もう一度遊べます",
+  "zh": "{game}已经休息好了，可以再玩一局"
+ },
+ "streak.first": {
+  "es": "Tu racha empieza hoy",
+  "en": "Your streak starts today",
+  "pt": "Sua sequência começa hoje",
+  "ja": "今日から連続記録が始まります",
+  "zh": "你的连续记录从今天开始"
+ },
+ "streak.title": {
+  "es": "Día {n} seguido",
+  "en": "Day {n} in a row",
+  "pt": "Dia {n} seguido",
+  "ja": "{n}日連続",
+  "zh": "连续第{n}天"
+ },
+ "streak.hint": {
+  "es": "Volvé mañana por el siguiente. Si faltás un día, la racha te espera",
+  "en": "Come back tomorrow for the next one. Miss a day and your streak will wait",
+  "pt": "Volte amanhã para o próximo. Se faltar um dia, a sequência espera por você",
+  "ja": "明日また来ると次の贈り物。1日休んでも記録は続きます",
+  "zh": "明天回来领下一份。错过一天，记录也会等你"
+ },
+ "streak.claim": {
+  "es": "Recibir",
+  "en": "Receive",
+  "pt": "Receber",
+  "ja": "受け取る",
+  "zh": "领取"
  }
 }

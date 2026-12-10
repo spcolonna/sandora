@@ -71,12 +71,13 @@ class PlacedDecor {
 }
 
 /// La Maqueta: cada vista es una grilla de parcelas. Las de [start] vienen
-/// abiertas; las demás se compran. Dart puro.
+/// abiertas; las demás las abre cada ampliación de patio ([patios]). Dart puro.
 class ModelRules {
   final int cols, rows;
   final List<int> start;
-  final int pebbles, lotusLast, lotus;
-  final double growth;
+
+  /// Las parcelas que abre cada ampliación de patio, en las tres vistas.
+  final Map<String, List<int>> patios;
 
   /// Dónde queda el pie de cada parcela (x, y) en cada vista.
   final List<List<(double, double)>> feet;
@@ -88,18 +89,17 @@ class ModelRules {
   /// solo en el Sendero).
   final bool inViews;
 
-  /// Etapa de prueba: todas las parcelas abiertas, sin comprarlas. La compra
-  /// sigue armada para cuando se vayan desbloqueando de a poco.
+  /// Para probar: todas las parcelas abiertas, sin ampliar el patio.
   bool openAll;
 
   ModelRules(Balance balance)
     : cols = balance.section('model').i('cols'),
       rows = balance.section('model').i('rows'),
       start = [for (final c in balance.section('model').list('start')) c.round()],
-      pebbles = balance.section('model').i('pebbles'),
-      growth = balance.section('model').d('growth'),
-      lotusLast = balance.section('model').i('lotusLast'),
-      lotus = balance.section('model').i('lotus'),
+      patios = {
+        for (final e in (balance.section('model').raw('patios') as Map).entries)
+          e.key as String: [for (final c in e.value as List) (c as num).round()],
+      },
       feet = [
         for (final side in (balance.section('model').raw('feet') as List))
           [
@@ -151,11 +151,8 @@ class ModelRules {
     return among.reduce((a, b) => dist(b) < dist(a) ? b : a);
   }
 
-  /// Precio de una parcela: Piedritas que suben con cada una comprada en el
-  /// jardín ([bought]), de a 5; las últimas [lotusLast] cerradas de una vista
-  /// ([lockedHere] cuenta cuántas quedan cerradas ahí), lotos.
-  Map<String, int> cost(int bought, int lockedHere) =>
-      lockedHere <= lotusLast ? {'lotus': lotus} : {'pebbles': ((pebbles * pow(growth, bought)) / 5).round() * 5};
+  /// La ampliación de patio que abre [cell] (null si viene abierta).
+  String? patioFor(int cell) => patios.entries.where((e) => e.value.contains(cell)).firstOrNull?.key;
 }
 
 /// El catálogo y sus precios. Dart puro.

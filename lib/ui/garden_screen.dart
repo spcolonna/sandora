@@ -29,6 +29,7 @@ import 'mirador/pano_painter.dart';
 import 'rest_sheet.dart';
 import 'widgets/painted_icon.dart';
 import 'widgets/daily_goals.dart';
+import 'widgets/streak_sheet.dart';
 import 'widgets/garden_sign.dart';
 import 'meditation/meditation_screen.dart';
 import 'achievements_sheet.dart';
@@ -221,10 +222,15 @@ class _GardenScreenState extends State<GardenScreen> with WidgetsBindingObserver
       _followFade();
       _announceUnlocks();
       _checkCare();
+      _offerStreak();
     });
     // Después de que se abre la puerta del jardín.
     Future.delayed(const Duration(milliseconds: 1800), () {
       if (mounted) _checkCare();
+    });
+    // El regalo de la racha, después de los avisos de la entrada.
+    Future.delayed(const Duration(milliseconds: 4600), () {
+      if (mounted) _offerStreak();
     });
     // El audio carga en segundo plano: la música y el viento arrancan apenas
     // está listo, no al próximo tic.
@@ -250,9 +256,30 @@ class _GardenScreenState extends State<GardenScreen> with WidgetsBindingObserver
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      Reminders.instance.appBack();
       Reminders.instance.reschedule();
+      Progress.instance.countDay(DateTime.now());
       _checkCare();
+      _offerStreak();
+    } else if (state == AppLifecycleState.paused) {
+      Reminders.instance.appLeft();
     }
+  }
+
+  bool _streakOpen = false;
+
+  /// El regalo de hoy de la racha de días seguidos (pasada la guía y con el
+  /// jardín a la vista). Cerrar la hoja también lo recibe.
+  Future<void> _offerStreak() async {
+    final p = Progress.instance;
+    if (_streakOpen || _away || !p.streakGiftReady || p.guideStep < Guide.decor) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    _streakOpen = true;
+    final before = _wallet();
+    await showStreakSheet(context);
+    p.claimStreakGift();
+    _streakOpen = false;
+    if (mounted) _flyGains(before);
   }
 
   /// Lo que pasó en el jardín mientras no se miraba (maleza, hojas, lo que
@@ -691,7 +718,14 @@ class _Hud extends StatelessWidget {
               const Spacer(),
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: MomentChip(now: now, weather: weather),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    MomentChip(now: now, weather: weather),
+                    // Pasada la guía, las metas del día a la vista.
+                    if (p.guideStep >= Guide.decor) ...[const SizedBox(height: 6), const DailyGoalsChip()],
+                  ],
+                ),
               ),
             ],
           ),

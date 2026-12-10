@@ -25,6 +25,7 @@ class Reminders {
 
   static const _meditationId = 1;
   static const _teaId = 2;
+  static const _restId = 3;
   static const _dailyFirstId = 100;
 
   /// Para probar: `--dart-define=SANDORA_REMINDER_MIN=1` manda el primer
@@ -134,6 +135,27 @@ class Reminders {
       notificationDetails: _details(channel: 'garden', name: tr('reminder.channel')),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
+  }
+
+  /// Al dejar la app: avisa cuando el primer lugar termina de descansar (si
+  /// los avisos están encendidos). Al volver se cancela.
+  Future<void> appLeft() async {
+    if (!_ready || !asked || !AppSettings.instance.reminders) return;
+    final next = Progress.instance.nextRestEnd();
+    if (next == null) return;
+    final (game, at) = next;
+    await _plugin.zonedSchedule(
+      id: _restId,
+      scheduledDate: tz.TZDateTime.from(at, tz.local),
+      title: Progress.instance.gardenName ?? tr('reminder.title'),
+      body: tr('reminder.rest', {'game': tr('mg.$game.name')}),
+      notificationDetails: _details(channel: 'garden', name: tr('reminder.channel')),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  }
+
+  Future<void> appBack() async {
+    if (_ready) await _plugin.cancel(id: _restId);
   }
 
   Future<void> meditationEnded() async {

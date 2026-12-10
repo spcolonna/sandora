@@ -14,7 +14,9 @@
     "factorAfter": 0.5
   },
   "rest": {
-    "_comment": "Después de cada partida estos lugares descansan `minutes` minutos (sin la regla de repeats); seguir ya cuesta skipLotus lotos.",
+    "_comment": "Después de una partida estos lugares descansan `minutes` minutos (sin la regla de repeats); seguir ya cuesta skipLotus lotos. Los primeros días (antes del día de juego fromDay) no descansan, y después cada lugar deja jugar runsBeforeRest partidas seguidas por día antes del primer descanso.",
+    "fromDay": 3,
+    "runsBeforeRest": 2,
     "games": ["sand", "stack", "rain", "pond", "shishi", "leaves", "moss", "bonsai", "enso", "bell", "matcha", "flute", "lanterns"],
     "minutes": 30,
     "skipLotus": 1
@@ -54,9 +56,9 @@
   ],
   "unlocks": {
     "_comment": "Día de juego (días distintos en que se abrió el jardín) en que se abre cada minijuego; los que no están, desde el día 1. Un minijuego con el id de una zona (pond) se abre al comprarla.",
-    "days": { "shishi": 2, "leaves": 3, "moss": 4, "bonsai": 5 },
+    "days": { "leaves": 2, "moss": 3, "bonsai": 4 },
     "_levels": "Los del comienzo se abren por nivel, de a uno (el tutorial los presenta): el Arenero desde el principio.",
-    "levels": { "rain": 2, "stack": 3 },
+    "levels": { "rain": 2, "stack": 3, "shishi": 4 },
     "_zones": "Minijuegos que abre una zona cuando su id no es el de la zona.",
     "zones": { "enso": "calligraphy", "bell": "temple", "matcha": "teahouse", "flute": "bamboo", "lanterns": "river" }
   },
@@ -482,16 +484,13 @@
     "decorScale": 7
   },
   "model": {
-    "_comment": "La Maqueta: cada vista (0 patio, 1 estanque, 2 bosque) es una grilla de cols x rows parcelas; la celda es fila*cols+col y la fila 0 es la del fondo. start: las abiertas al empezar. Cada parcela más cuesta pebbles x growth^(compradas en el jardín), de a 5; las últimas lotusLast cerradas de cada vista cuestan lotus. feet: dónde queda el pie de cada parcela (x, y) en cada vista, en fracción de la vista (el patio pintado, del lienzo); elegidos a mano para no tapar los lugares. inViews: si la decoración también se ve en las vistas de actividades con la vista Sendero (en la Clásica siempre se ve). table: la mesa de la maqueta en el patio pintado (ancho, centro x, base y, en fracción del lienzo). openAll: etapa de prueba, todas las parcelas abiertas sin pagar (en false vuelve la compra de a una).",
-    "openAll": true,
+    "_comment": "La Maqueta: cada vista (0 patio, 1 estanque, 2 bosque) es una grilla de cols x rows parcelas; la celda es fila*cols+col y la fila 0 es la del fondo. start: las abiertas al empezar (un bloque de 2×2 al medio). patios: las que abre cada ampliación de patio en las tres vistas (Patio I los costados, Patio II la fila del fondo). feet: dónde queda el pie de cada parcela (x, y) en cada vista, en fracción de la vista (el patio pintado, del lienzo); elegidos a mano para no tapar los lugares. inViews: si la decoración también se ve en las vistas de actividades con la vista Sendero (en la Clásica siempre se ve). table: la mesa de la maqueta en el patio pintado (ancho, centro x, base y, en fracción del lienzo). openAll: para probar, todas las parcelas abiertas sin ampliar el patio.",
+    "openAll": false,
     "inViews": false,
     "cols": 4,
     "rows": 3,
     "start": [5, 6, 9, 10],
-    "pebbles": 40,
-    "growth": 1.15,
-    "lotusLast": 2,
-    "lotus": 1,
+    "patios": { "patio1": [4, 7, 8, 11], "patio2": [0, 1, 2, 3] },
     "feet": [
       [[0.23, 0.625], [0.44, 0.606], [0.562, 0.604], [0.789, 0.668], [0.242, 0.761], [0.428, 0.806], [0.556, 0.823], [0.737, 0.73], [0.23, 0.905], [0.405, 0.893], [0.574, 0.893], [0.772, 0.905]],
       [[0.08, 0.622], [0.27, 0.622], [0.47, 0.622], [0.66, 0.622], [0.12, 0.75], [0.36, 0.75], [0.6, 0.75], [0.84, 0.75], [0.1, 0.875], [0.36, 0.875], [0.62, 0.875], [0.88, 0.875]],
@@ -541,6 +540,19 @@
     "pebblesPerFix": 4,
     "rewardedPerDay": 12,
     "decayPerTask": 0.01
+  },
+  "streak": {
+    "_comment": "Racha de días seguidos entrando al jardín: cada día un regalo de gifts (en ciclo). graceDays: días que se pueden faltar sin cortarla (no suman).",
+    "graceDays": 1,
+    "gifts": [
+      { "pebbles": 15 },
+      { "sand": 6 },
+      { "pebbles": 30 },
+      { "water": 6 },
+      { "lotus": 1 },
+      { "pebbles": 50, "wood": 4 },
+      { "lotus": 2 }
+    ]
   },
   "dailyGoals": {
     "_comment": "Metas del día: cada día del jardín salen count metas del pool (siempre una que se cumple jugando, de tipos distintos). Cada una paga give al cumplirse; todas juntas dan bonus. kind: plays, stars, three, variety, record, meditate, gift, trade.",
