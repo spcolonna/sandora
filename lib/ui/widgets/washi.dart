@@ -252,7 +252,6 @@ class _InkButtonState extends State<InkButton> {
             : widget.whyNot == null
             ? null
             : () {
-                SoundBoard.instance.play(Sfx.uiTap, volume: 0.25);
                 Haptics.light();
                 showWashiToast(context, widget.whyNot!);
               },
@@ -756,8 +755,15 @@ Future<TimeOfDay?> showWashiTimePicker(
   );
 }
 
-/// Un aviso corto en una tira de papel washi, abajo de la pantalla.
-void showWashiToast(BuildContext context, String text, {Duration duration = const Duration(milliseconds: 2400)}) {
+/// Un aviso corto en una tira de papel washi, abajo de la pantalla. Suena un
+/// punteo suave al aparecer (con [sound] en false, callado).
+void showWashiToast(
+  BuildContext context,
+  String text, {
+  Duration duration = const Duration(milliseconds: 2400),
+  bool sound = true,
+}) {
+  if (sound) SoundBoard.instance.play(Sfx.pluck, volume: 0.2);
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(

@@ -236,6 +236,8 @@
     "maxLength": 0.3,
     "growSpeed": 0.05,
     "goodCutPenalty": 0.5,
+    "_perfect": "Cortar una salvaje antes de perfectBefore de su largo final vale Perfecto; dentro de la silueta pero más tarde, Genial; ya afuera, Bien.",
+    "perfectBefore": 0.5,
     "stars": [0.5, 0.7, 0.88]
   },
   "sand": {

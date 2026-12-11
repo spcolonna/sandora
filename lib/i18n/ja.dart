@@ -536,4 +536,10 @@ const ja = <String, String>{
   'streak.title': '{n}日連続',
   'streak.hint': '明日また来ると次の贈り物。1日休んでも記録は続きます',
   'streak.claim': '受け取る',
+  'pause.how': '遊び方',
+  'pause.howDone': 'わかった',
+  'sand.precision': '正確さ {v}',
+  'sand.coverage': 'なぞり {v}',
+  'sand.flow': '筆運び {v}',
+  'sand.clean': '石に触れず',
 };

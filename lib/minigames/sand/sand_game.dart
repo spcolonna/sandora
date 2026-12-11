@@ -115,10 +115,18 @@ class SandGame extends FlameGame with ScreenSpace, DragCallbacks {
     if (_phase == _Phase.draw && scorer.coverage(strokes) >= b.d('finishCoverage')) _startRake();
   }
 
+  /// Se rodeó la piedra sin tocarla: suma, y el resultado lo cuenta.
+  bool _clean = false;
+
   void _startRake() {
     _phase = _Phase.rake;
     final clean = pebble != null && _pebbleNear && !_pebbleTouched;
+    _clean = clean;
     _score = scorer.score(strokes, bonus: clean ? b.d('pebbleBonus') : 0);
+    // El dibujo quedó: un barrido suave y el rastrillo entra.
+    SoundBoard.instance.play(Sfx.sweep, volume: 0.35);
+    Haptics.medium();
+    if (clean) SoundBoard.instance.play(Sfx.rainNote, variant: 4, volume: 0.3);
     // El rastrillo pasa por una versión más suave del trazo: el jugador ve su
     // dibujo, pero más prolijo (asistencia invisible).
     for (var i = 0; i < strokes.length; i++) {
@@ -156,7 +164,21 @@ class SandGame extends FlameGame with ScreenSpace, DragCallbacks {
     ];
     Progress.instance.setSandDrawing(flat, shape: shape);
     Future.delayed(const Duration(milliseconds: 1300), () {
-      finish(RunOutcome(score: (s.total * 1000).round(), stars: s.stars, headline: tr('sand.shape.${shape.name}')));
+      String pct(double v) => '${(v.clamp(0.0, 1.0) * 100).round()}%';
+      finish(
+        RunOutcome(
+          score: (s.total * 1000).round(),
+          stars: s.stars,
+          headline: tr('sand.shape.${shape.name}'),
+          // De dónde salió el puntaje, para saber qué mejorar.
+          detail: [
+            tr('sand.precision', {'v': pct(s.precision)}),
+            tr('sand.coverage', {'v': pct(s.coverage)}),
+            tr('sand.flow', {'v': pct((s.continuity + s.smoothness) / 2)}),
+            if (_clean) tr('sand.clean'),
+          ].join(' · '),
+        ),
+      );
     });
   }
 

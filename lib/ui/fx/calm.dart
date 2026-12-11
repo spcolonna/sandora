@@ -42,6 +42,15 @@ class CalmPageTransitionsBuilder extends PageTransitionsBuilder {
   ) => _calmTransition(animation, child);
 }
 
+/// Adelanta todos los [CalmAppear] de abajo: cuando el valor pasa a true, lo
+/// que todavía no apareció entra enseguida (tocar para adelantar).
+class CalmSkip extends InheritedNotifier<ValueNotifier<bool>> {
+  const CalmSkip({super.key, required ValueNotifier<bool> skip, required super.child}) : super(notifier: skip);
+
+  static ValueNotifier<bool>? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CalmSkip>()?.notifier;
+}
+
 /// Aparece con fundido, subiendo unos pocos píxeles y creciendo apenas.
 /// [delay] escalona varias cosas (las estrellas del resultado, por ejemplo).
 class CalmAppear extends StatefulWidget {
@@ -68,6 +77,8 @@ class _CalmAppearState extends State<CalmAppear> with SingleTickerProviderStateM
   late final _c = AnimationController(vsync: this, duration: widget.duration);
   late final _t = CurvedAnimation(parent: _c, curve: Calm.curve);
 
+  ValueNotifier<bool>? _skip;
+
   @override
   void initState() {
     super.initState();
@@ -75,13 +86,31 @@ class _CalmAppearState extends State<CalmAppear> with SingleTickerProviderStateM
       _c.forward();
     } else {
       Future.delayed(widget.delay, () {
-        if (mounted) _c.forward();
+        if (mounted && !_c.isCompleted) _c.forward();
       });
     }
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final skip = CalmSkip.maybeOf(context);
+    if (skip == _skip) return;
+    _skip?.removeListener(_hurry);
+    _skip = skip?..addListener(_hurry);
+    _hurry();
+  }
+
+  /// Al adelantar, lo que falta entra ya, con un fundido corto.
+  void _hurry() {
+    if (!(_skip?.value ?? false) || _c.isCompleted) return;
+    _c.duration = const Duration(milliseconds: 260);
+    _c.forward();
+  }
+
+  @override
   void dispose() {
+    _skip?.removeListener(_hurry);
     _c.dispose();
     super.dispose();
   }

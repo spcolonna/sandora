@@ -1,7 +1,6 @@
 import 'dart:math';
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../garden/decor.dart';
@@ -13,6 +12,7 @@ import 'decor_tray.dart';
 import 'expansions_sheet.dart';
 import 'garden/garden_scene.dart';
 import 'garden/garden_view.dart';
+import 'fx/calm.dart';
 import 'fx/sfx.dart';
 import 'garden/garden_decor.dart';
 import 'garden/scene_art.dart';
@@ -29,16 +29,12 @@ typedef ModelFocus = ({int side, int? index});
 
 /// La Maqueta: el jardín en miniatura sobre una mesa. Cada vista (patio,
 /// estanque, bosque) es una grilla de parcelas; se compran parcelas y se pone
-/// cada decoración en la suya. Entra deslizando desde el costado, como el
-/// Mercado. Devuelve la decoración que se pidió ver en el jardín, si alguna.
+/// cada decoración en la suya. Entra con el fundido calmo, como el Mercado. Devuelve la decoración que se pidió ver en el jardín, si alguna.
 ///
 /// Con [world] (la vista Sendero) es la vista aérea: el mismo jardín visto
 /// desde arriba, con cada parcela en su hueco al costado del camino.
-Future<ModelFocus?> openModel(BuildContext context, {int side = 0, MiradorWorld? world}) => Navigator.of(context).push(
-  CupertinoPageRoute<ModelFocus>(
-    builder: (_) => ModelScreen(side: side, world: world),
-  ),
-);
+Future<ModelFocus?> openModel(BuildContext context, {int side = 0, MiradorWorld? world}) =>
+    Navigator.of(context).push(calmRoute<ModelFocus>(ModelScreen(side: side, world: world)));
 
 class ModelScreen extends StatefulWidget {
   final int side;

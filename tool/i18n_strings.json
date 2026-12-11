@@ -3743,5 +3743,47 @@
   "pt": "Receber",
   "ja": "受け取る",
   "zh": "领取"
+ },
+ "pause.how": {
+  "es": "Cómo se juega",
+  "en": "How to play",
+  "pt": "Como jogar",
+  "ja": "遊び方",
+  "zh": "玩法"
+ },
+ "pause.howDone": {
+  "es": "Entendido",
+  "en": "Got it",
+  "pt": "Entendi",
+  "ja": "わかった",
+  "zh": "明白了"
+ },
+ "sand.precision": {
+  "es": "Precisión {v}",
+  "en": "Accuracy {v}",
+  "pt": "Precisão {v}",
+  "ja": "正確さ {v}",
+  "zh": "精准 {v}"
+ },
+ "sand.coverage": {
+  "es": "Recorrido {v}",
+  "en": "Coverage {v}",
+  "pt": "Percurso {v}",
+  "ja": "なぞり {v}",
+  "zh": "覆盖 {v}"
+ },
+ "sand.flow": {
+  "es": "Trazo {v}",
+  "en": "Flow {v}",
+  "pt": "Traço {v}",
+  "ja": "筆運び {v}",
+  "zh": "笔势 {v}"
+ },
+ "sand.clean": {
+  "es": "Piedra intacta",
+  "en": "Stone untouched",
+  "pt": "Pedra intacta",
+  "ja": "石に触れず",
+  "zh": "石头未碰"
  }
 }

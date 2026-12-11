@@ -49,6 +49,9 @@ class MatchaGame extends FlameGame with ScreenSpace, DragCallbacks {
   @override
   Color backgroundColor() => const Color(0xFFD8C7A6);
 
+  /// Qué roce suena (ida o vuelta del batidor).
+  int _side = 0;
+
   @override
   void update(double dt) {
     super.update(dt);
@@ -58,7 +61,10 @@ class MatchaGame extends FlameGame with ScreenSpace, DragCallbacks {
     if (_t >= rules.duration) {
       _end();
     } else if (rules.tempoAt(_t) != before) {
+      // Cambia el ritmo: una nota avisa, más aguda si hay que ir más rápido.
       Haptics.light();
+      final faster = rules.tempoAt(_t) > before;
+      SoundBoard.instance.play(Sfx.rainNote, variant: faster ? 4 : 1, volume: 0.35);
     }
   }
 
@@ -82,6 +88,9 @@ class MatchaGame extends FlameGame with ScreenSpace, DragCallbacks {
     final v = rules.strokeValue(stroke.interval, stroke.reach / (_bowlR * 2), rules.tempoAt(_t));
     _sum += v;
     final g = rules.grade(v);
+    // Cada batida roza el tazón: más presente cuanto mejor va con el ritmo.
+    _side = 1 - _side;
+    SoundBoard.instance.play(Sfx.brush, variant: _side, volume: 0.05 + 0.1 * v);
     // Un batido sin ritmo corta la racha.
     if (g == null) _streak.miss();
     if (g != null && _t - _gradeAt > 1.2) {

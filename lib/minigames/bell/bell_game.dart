@@ -119,6 +119,9 @@ class BellGame extends FlameGame with ScreenSpace, DragCallbacks {
     final streak = _streak.hit(_lastGrade);
     if (_lastGrade != null) {
       celebrate(world, Vector2(_bell.dx, _bell.dy), _lastGrade!, sound: false, streak: streak, label: false);
+    } else {
+      // Fuera de la zona: el golpe suena, pero un toque grave avisa que no fue.
+      missCue(volume: 0.25);
     }
     if (_strike >= rules.strikes) _end();
   }

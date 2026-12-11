@@ -106,6 +106,13 @@ class MossGame extends FlameGame with ScreenSpace, DragCallbacks {
   late final _milestones = StarMilestones(b.list('stars'));
   bool _onSand = false;
 
+  /// Dónde y cuánto se ve el aviso de arena (de 1 a 0).
+  Offset _sandAt = Offset.zero;
+  double _sandPulse = 0;
+
+  /// El puntaje que muestra la barra: sigue al real sin saltos.
+  double _scoreShown = 0;
+
   static const _cols = 48;
   double get _cell => size.x / _cols;
   int get _rows => (size.y * 0.7 / _cell).floor();
@@ -190,7 +197,12 @@ class MossGame extends FlameGame with ScreenSpace, DragCallbacks {
     // Se siente cuando el pincel sale de la piedra.
     final i = p.dx.floor(), j = p.dy.floor();
     final onSand = i >= 0 && j >= 0 && i < _cols && j < _rows && _field.rock[j * _cols + i] == 0;
-    if (onSand && !_onSand) Haptics.light();
+    if (onSand && !_onSand) {
+      // Se salió de la piedra: un toque grave y un anillo tierra donde mancha.
+      missCue(volume: 0.15);
+      _sandAt = p;
+      _sandPulse = 1;
+    }
     _onSand = onSand;
     // El pincel se oye mientras pinta, sin amontonarse.
     final now = DateTime.now();
@@ -214,6 +226,8 @@ class MossGame extends FlameGame with ScreenSpace, DragCallbacks {
     for (var i = 0; i < _shown.length; i++) {
       _shown[i] += (_field.moss[i] - _shown[i]) * k;
     }
+    _sandPulse = max(0, _sandPulse - dt * 1.6);
+    _scoreShown += (_score - _scoreShown) * min(1.0, dt * 4);
     if (_over) return;
     if (_waiting) {
       _grace -= dt;
@@ -365,10 +379,28 @@ class MossGame extends FlameGame with ScreenSpace, DragCallbacks {
           ..strokeCap = StrokeCap.round,
       );
     }
-    // Tiempo: una barra fina arriba, y cuánto va cubierto.
+    // El aviso de arena: un anillo tierra que se abre y se apaga.
+    if (_sandPulse > 0) {
+      final c = _cell;
+      canvas.drawCircle(
+        Offset(_sandAt.dx * c, _top + _sandAt.dy * c),
+        b.d('brush') * c * (1 + 0.8 * (1 - _sandPulse)),
+        Paint()
+          ..color = const Color(0xFFB0503C).withValues(alpha: 0.55 * _sandPulse)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+    }
+    // Tiempo: una barra fina arriba, sobre su riel.
     final k = (_left / b.d('seconds')).clamp(0.0, 1.0);
+    final barW = size.x - 110;
+    final y0 = size.y * 0.1;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(24, size.y * 0.1, (size.x - 110) * k, 6), const Radius.circular(3)),
+      RRect.fromRectAndRadius(Rect.fromLTWH(24, y0, barW, 6), const Radius.circular(3)),
+      Paint()..color = Palette.mossDark.withValues(alpha: 0.15),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(24, y0, barW * k, 6), const Radius.circular(3)),
       Paint()..color = Palette.moss,
     );
     final tp = TextPainter(
@@ -378,7 +410,34 @@ class MossGame extends FlameGame with ScreenSpace, DragCallbacks {
       ),
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: size.x - 48);
-    tp.paint(canvas, Offset((size.x - tp.width) / 2, size.y * 0.1 + 14));
+    tp.paint(canvas, Offset((size.x - tp.width) / 2, y0 + 14));
+    // Debajo, el puntaje (lo cubierto menos lo manchado) con una marca por
+    // estrella: se ve cuánto falta para la próxima.
+    final sy = y0 + 20 + tp.height, sx = (size.x - barW) / 2;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(sx, sy, barW, 8), const Radius.circular(4)),
+      Paint()..color = Palette.mossDark.withValues(alpha: 0.15),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(sx, sy, barW * _scoreShown.clamp(0.0, 1.0), 8), const Radius.circular(4)),
+      Paint()..color = Palette.mossDark.withValues(alpha: 0.8),
+    );
+    for (final t in b.list('stars')) {
+      final reached = _scoreShown >= t;
+      canvas.drawCircle(
+        Offset(sx + barW * t, sy + 4),
+        reached ? 6 : 5,
+        Paint()..color = reached ? Palette.lantern : Palette.paper.withValues(alpha: 0.9),
+      );
+      canvas.drawCircle(
+        Offset(sx + barW * t, sy + 4),
+        reached ? 6 : 5,
+        Paint()
+          ..color = Palette.mossDark.withValues(alpha: 0.5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
+    }
     super.render(canvas);
   }
 }

@@ -536,4 +536,10 @@ const en = <String, String>{
   'streak.title': 'Day {n} in a row',
   'streak.hint': 'Come back tomorrow for the next one. Miss a day and your streak will wait',
   'streak.claim': 'Receive',
+  'pause.how': 'How to play',
+  'pause.howDone': 'Got it',
+  'sand.precision': 'Accuracy {v}',
+  'sand.coverage': 'Coverage {v}',
+  'sand.flow': 'Flow {v}',
+  'sand.clean': 'Stone untouched',
 };

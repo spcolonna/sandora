@@ -31,6 +31,9 @@ class _Branch {
   final bool wild;
   double length = 0;
   double fall = -1; // >= 0 mientras cae cortada
+
+  /// Cuándo se salió de la silueta (segundos desde entonces), o -1 si todavía no.
+  double escaped = -1;
   int get seed => (target * 997).round();
   _Branch(this.base, this.dir, this.target, this.speed, this.bend, {required this.wild});
 
@@ -107,6 +110,13 @@ class BonsaiGame extends FlameGame with ScreenSpace, DragCallbacks {
         br.fall += dt;
       } else {
         br.length = min(br.target, br.length + br.speed * dt);
+        if (br.escaped >= 0) {
+          br.escaped += dt;
+        } else if (br.wild && !_over && !_inside(br.tip)) {
+          // Una salvaje se escapa de la silueta: un susurro de hojas lo avisa.
+          br.escaped = 0;
+          SoundBoard.instance.play(Sfx.leafRustle, variant: _rng.nextInt(2), volume: 0.22);
+        }
       }
     }
     _branches.removeWhere((br) => br.fall > 1.2);
@@ -160,9 +170,13 @@ class BonsaiGame extends FlameGame with ScreenSpace, DragCallbacks {
       SoundBoard.instance.play(Sfx.snip, volume: 0.55);
       if (br.wild) {
         _wildCut++;
-        // Cortar a tiempo (antes de que se salga) vale más.
-        final early = _inside(br.tip);
-        final g = early ? Grade.great : Grade.good;
+        // Cortar a tiempo (antes de que se salga) vale más; verla venir en
+        // la primera mitad de su crecida es perfecto.
+        final g = !_inside(br.tip)
+            ? Grade.good
+            : br.length < br.target * b.d('perfectBefore')
+            ? Grade.perfect
+            : Grade.great;
         celebrate(world, Vector2(br.tip.dx, br.tip.dy), g, sound: false, streak: _streak.hit(g));
       } else {
         _goodCut++;
@@ -199,7 +213,7 @@ class BonsaiGame extends FlameGame with ScreenSpace, DragCallbacks {
     Progress.instance.setBest('bonsai', pct);
     final stars = starsFor(harmony, b.list('stars'));
     closeRun(world, Vector2(_center.dx, _center.dy), stars);
-    Future.delayed(const Duration(milliseconds: 700), () {
+    Future.delayed(const Duration(milliseconds: 1300), () {
       finish(RunOutcome(score: pct, stars: stars, headline: tr('bonsai.result', {'n': pct}), record: record));
     });
   }
@@ -369,6 +383,18 @@ class BonsaiGame extends FlameGame with ScreenSpace, DragCallbacks {
       final tuft = 6 + 10 * (br.length / br.target);
       final bloom = Rect.fromCenter(center: br.tip, width: tuft * 2.4, height: tuft * 1.8);
       _foliage(canvas, bloom, alpha, br.seed, light: outside);
+      // Recién escapada: un anillo claro se abre una vez sobre la punta.
+      if (fall < 0 && br.escaped >= 0 && br.escaped < 0.7) {
+        final k = br.escaped / 0.7;
+        canvas.drawCircle(
+          br.tip,
+          tuft * (1.2 + 1.2 * k),
+          Paint()
+            ..color = Palette.lantern.withValues(alpha: 0.6 * (1 - k))
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.5,
+        );
+      }
       canvas.restore();
     }
     // El corte de la tijera: una línea fina que se apaga.

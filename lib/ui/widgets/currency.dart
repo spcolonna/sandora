@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../../garden/economy.dart';
@@ -126,5 +128,87 @@ class CurrencyIcon extends StatelessWidget {
       _ => 'icon_essence_$currency',
     };
     return Image.asset('assets/images/icons/$name.webp', width: 22, height: 22, filterQuality: FilterQuality.medium);
+  }
+}
+
+/// Un contador de la billetera que deja ver cada movimiento: al gastar sube un
+/// «−N» que se desvanece (y al recibir, un «+N»), y la píldora se entibia un
+/// instante. Para el Mercado, donde se gasta sin salir de la vista.
+class WalletChip extends StatefulWidget {
+  final String currency;
+  final int value;
+  const WalletChip(this.currency, this.value, {super.key});
+
+  @override
+  State<WalletChip> createState() => _WalletChipState();
+}
+
+class _WalletChipState extends State<WalletChip> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  int _delta = 0;
+
+  @override
+  void didUpdateWidget(WalletChip old) {
+    super.didUpdateWidget(old);
+    final d = widget.value - old.value;
+    if (d == 0) return;
+    _delta = d;
+    _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chip = CurrencyChip.of(widget.currency, widget.value);
+    return AnimatedBuilder(
+      animation: _c,
+      child: chip,
+      builder: (context, child) {
+        final t = _c.value;
+        final on = _c.isAnimating;
+        final warm = on ? sin(t * pi) : 0.0;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  if (warm > 0)
+                    BoxShadow(
+                      color: (_delta < 0 ? shortColor : const Color(0xFFE8B04B)).withValues(alpha: 0.28 * warm),
+                      blurRadius: 14,
+                    ),
+                ],
+              ),
+              child: child,
+            ),
+            if (on)
+              Positioned(
+                right: 0,
+                top: -6 - 18 * Curves.easeOutCubic.transform(t),
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: (t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85).clamp(0.0, 1.0),
+                    child: Text(
+                      _delta < 0 ? '−${-_delta}' : '+$_delta',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: _delta < 0 ? shortColor : const Color(0xFF5F7F3A),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 }

@@ -126,12 +126,31 @@ class _MinigameScreenState extends State<MinigameScreen> {
           glyph: InkGlyph.replay,
           onPressed: () => Navigator.pop(context, _PauseChoice.restart),
         ),
+        InkButton.quiet(label: tr('pause.how'), onPressed: () => Navigator.pop(context, _PauseChoice.how)),
         InkButton.quiet(label: tr('pause.quit'), onPressed: () => Navigator.pop(context, _PauseChoice.quit)),
       ],
     );
     _paused = false;
     if (!mounted) return;
     switch (choice) {
+      case _PauseChoice.how:
+        // La mano con el gesto y qué hay que hacer; al cerrarla se vuelve a la pausa.
+        SoundBoard.instance.play(Sfx.uiTap, volume: 0.35);
+        await showWashiDialog<void>(
+          context,
+          title: tr('mg.${widget.id}.name'),
+          body: tr('mg.${widget.id}.desc'),
+          actions: [
+            SizedBox(width: 180, height: 120, child: GestureDemo.of(widget.id)),
+            const SizedBox(height: 10),
+            InkButton(label: tr('pause.howDone'), onPressed: () => Navigator.pop(context)),
+          ],
+        );
+        if (!mounted) return;
+        // Se reabre la pausa sin sonido: el juego sigue detenido.
+        _game.resumeEngine();
+        SoundBoard.instance.releaseLoops();
+        await _pause(quiet: true);
       case _PauseChoice.quit:
         SoundBoard.instance.play(Sfx.uiTap, volume: 0.35);
         Navigator.pop(context);
@@ -252,7 +271,7 @@ class _MinigameScreenState extends State<MinigameScreen> {
   }
 }
 
-enum _PauseChoice { resume, restart, quit }
+enum _PauseChoice { resume, restart, how, quit }
 
 class _LoadFailed extends StatelessWidget {
   final VoidCallback onBack;

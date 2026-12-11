@@ -68,7 +68,7 @@ class IntroCard extends StatelessWidget {
                   children: [
                     Text(tr('mg.$id.name'), style: text.headlineSmall),
                     const SizedBox(height: 16),
-                    SizedBox(width: 180, height: 120, child: _GestureDemo(introGestures[id] ?? IntroGesture.tap)),
+                    SizedBox(width: 180, height: 120, child: GestureDemo.of(id)),
                     const SizedBox(height: 16),
                     Text(tr('mg.$id.desc'), style: text.titleMedium, textAlign: TextAlign.center),
                     const SizedBox(height: 20),
@@ -90,15 +90,18 @@ class IntroCard extends StatelessWidget {
 }
 
 /// Una mano que repite el gesto despacio, con su rastro.
-class _GestureDemo extends StatefulWidget {
+class GestureDemo extends StatefulWidget {
   final IntroGesture gesture;
-  const _GestureDemo(this.gesture);
+  const GestureDemo(this.gesture, {super.key});
+
+  /// El gesto del minijuego [id].
+  factory GestureDemo.of(String id) => GestureDemo(introGestures[id] ?? IntroGesture.tap);
 
   @override
-  State<_GestureDemo> createState() => _GestureDemoState();
+  State<GestureDemo> createState() => _GestureDemoState();
 }
 
-class _GestureDemoState extends State<_GestureDemo> with SingleTickerProviderStateMixin {
+class _GestureDemoState extends State<GestureDemo> with SingleTickerProviderStateMixin {
   late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
 
   @override

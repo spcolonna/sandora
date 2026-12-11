@@ -536,4 +536,10 @@ const pt = <String, String>{
   'streak.title': 'Dia {n} seguido',
   'streak.hint': 'Volte amanhã para o próximo. Se faltar um dia, a sequência espera por você',
   'streak.claim': 'Receber',
+  'pause.how': 'Como jogar',
+  'pause.howDone': 'Entendi',
+  'sand.precision': 'Precisão {v}',
+  'sand.coverage': 'Percurso {v}',
+  'sand.flow': 'Traço {v}',
+  'sand.clean': 'Pedra intacta',
 };

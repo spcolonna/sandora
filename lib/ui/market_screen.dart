@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../garden/decor.dart';
@@ -7,6 +6,7 @@ import '../garden/lotus_store.dart';
 import '../garden/progress.dart';
 import '../garden/shop.dart';
 import '../i18n/i18n.dart';
+import 'fx/calm.dart';
 import 'fx/sfx.dart';
 import 'garden/garden_decor.dart';
 import 'garden/scene_art.dart';
@@ -17,12 +17,11 @@ import 'widgets/washi.dart';
 
 /// Mercado: trueques para conseguir lo que los minijuegos no dan. Los de
 /// monedas comunes tienen límite diario; los de lotos, no (el loto ya es escaso).
-/// Es una vista aparte que entra deslizando desde el costado (y se vuelve
-/// deslizando hacia el otro lado). Devuelve true si se eligió "Poner ahora":
+/// Es una vista aparte que entra con el fundido calmo del juego. Devuelve true si se eligió "Poner ahora":
 /// se abre la Maqueta.
 Future<bool?> openMarket(BuildContext context) {
   Progress.instance.markDealSeen();
-  return Navigator.of(context).push(CupertinoPageRoute<bool>(builder: (_) => const MarketScreen()));
+  return Navigator.of(context).push(calmRoute<bool>(const MarketScreen()));
 }
 
 class MarketScreen extends StatelessWidget {
@@ -81,9 +80,9 @@ class MarketScreen extends StatelessWidget {
                                 spacing: 14,
                                 runSpacing: 6,
                                 children: [
-                                  CurrencyChip.pebbles(p.pebbles),
-                                  for (final e in Essence.values) CurrencyChip.essence(e, p.essences[e]!),
-                                  CurrencyChip.lotus(p.lotus),
+                                  WalletChip('pebbles', p.pebbles),
+                                  for (final e in Essence.values) WalletChip(e.name, p.essences[e]!),
+                                  WalletChip('lotus', p.lotus),
                                 ],
                               ),
                             ),
@@ -280,6 +279,7 @@ class _OfferRow extends StatelessWidget {
                   ? () {
                       if (p.trade(o)) {
                         SoundBoard.instance.play(Sfx.good, volume: 0.5);
+                        SoundBoard.instance.play(Sfx.stoneSand, volume: 0.3);
                         Haptics.light();
                       }
                     }
@@ -364,6 +364,7 @@ class _DealCard extends StatelessWidget {
                   ? () {
                       if (p.buyDeal()) {
                         SoundBoard.instance.play(Sfx.good, volume: 0.5);
+                        SoundBoard.instance.play(Sfx.stoneSand, volume: 0.3);
                         Haptics.light();
                       }
                     }
@@ -425,6 +426,7 @@ class _TutorialCard extends StatelessWidget {
                   ? () {
                       if (p.buyTutorialDecor()) {
                         SoundBoard.instance.play(Sfx.good, volume: 0.5);
+                        SoundBoard.instance.play(Sfx.stoneSand, volume: 0.3);
                         Haptics.light();
                       }
                     }
@@ -488,6 +490,7 @@ class _DecorRow extends StatelessWidget {
                     ? () {
                         if (p.buyDecor(d)) {
                           SoundBoard.instance.play(Sfx.good, volume: 0.5);
+                          SoundBoard.instance.play(Sfx.stoneSand, volume: 0.3);
                           Haptics.light();
                         }
                       }

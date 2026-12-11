@@ -536,4 +536,10 @@ const es = <String, String>{
   'streak.title': 'Día {n} seguido',
   'streak.hint': 'Volvé mañana por el siguiente. Si faltás un día, la racha te espera',
   'streak.claim': 'Recibir',
+  'pause.how': 'Cómo se juega',
+  'pause.howDone': 'Entendido',
+  'sand.precision': 'Precisión {v}',
+  'sand.coverage': 'Recorrido {v}',
+  'sand.flow': 'Trazo {v}',
+  'sand.clean': 'Piedra intacta',
 };

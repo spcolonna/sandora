@@ -536,4 +536,10 @@ const zh = <String, String>{
   'streak.title': '连续第{n}天',
   'streak.hint': '明天回来领下一份。错过一天，记录也会等你',
   'streak.claim': '领取',
+  'pause.how': '玩法',
+  'pause.howDone': '明白了',
+  'sand.precision': '精准 {v}',
+  'sand.coverage': '覆盖 {v}',
+  'sand.flow': '笔势 {v}',
+  'sand.clean': '石头未碰',
 };
