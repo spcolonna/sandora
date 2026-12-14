@@ -31,7 +31,9 @@ class Glass extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: BackdropFilter(
+        // En grupo: con un [BackdropGroup] arriba, todos los vidrios de la
+        // pantalla leen el fondo una sola vez por cuadro, no uno cada uno.
+        child: BackdropFilter.grouped(
           filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
           child: Container(
             padding: padding,

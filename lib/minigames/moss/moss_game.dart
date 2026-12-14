@@ -4,7 +4,7 @@ import 'dart:ui';
 
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
-import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle, FontWeight, TextDirection;
+import 'package:flutter/painting.dart' show TextStyle, FontWeight, TextAlign;
 
 import '../../balance/balance.dart';
 import '../../garden/progress.dart';
@@ -13,6 +13,7 @@ import '../../ui/fx/sfx.dart';
 import '../../ui/garden/scene_art.dart';
 import '../../ui/theme/palette.dart';
 import '../common/screen_space.dart';
+import '../common/canvas_text.dart';
 import '../common/grade.dart';
 import '../common/minigame_screen.dart';
 
@@ -25,6 +26,21 @@ class MossField {
   MossField(this.cols, this.rows) : rock = Uint8List(cols * rows), moss = Float32List(cols * rows);
 
   int get rockCells => rock.where((r) => r == 1).length;
+
+  /// Cubierto y manchado de una sola pasada (el juego lo pide seguido).
+  ({double covered, double stained}) tally() {
+    var rocks = 0, cov = 0, stain = 0;
+    for (var k = 0; k < moss.length; k++) {
+      if (rock[k] == 1) {
+        rocks++;
+        if (moss[k] >= 0.5) cov++;
+      } else if (moss[k] >= 0.3) {
+        stain++;
+      }
+    }
+    final d = max(1, rocks);
+    return (covered: cov / d, stained: stain / d);
+  }
 
   /// Pinta con un pincel de radio [r] (en celdas) en ([x], [y]). Si el centro
   /// está sobre piedra, el pincel se ajusta al borde y no mancha la arena
@@ -113,6 +129,19 @@ class MossGame extends FlameGame with ScreenSpace, DragCallbacks {
   /// El puntaje que muestra la barra: sigue al real sin saltos.
   double _scoreShown = 0;
 
+  /// El puntaje real, recontado al pintar (a lo sumo cada 0,1 s) y al crecer:
+  /// recorrer la grilla en cada cuadro era lo más caro del juego.
+  double _score = 0;
+  double _tallyT = 0;
+  bool _painted = false;
+
+  /// Los puntitos del musgo ya armados por grupo; se rearman solo mientras lo
+  /// que se ve se acerca a lo pintado.
+  List<Float32List> _points = const [];
+  bool _dirty = true;
+  ImageShader? _texShader;
+  Image? _texFor;
+
   static const _cols = 48;
   double get _cell => size.x / _cols;
   int get _rows => (size.y * 0.7 / _cell).floor();
@@ -151,6 +180,7 @@ class MossGame extends FlameGame with ScreenSpace, DragCallbacks {
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
     _rockPaths.clear();
+    _dirty = true;
   }
 
   Path _rockPath(Rect r) {
@@ -211,6 +241,7 @@ class MossGame extends FlameGame with ScreenSpace, DragCallbacks {
       SoundBoard.instance.play(Sfx.brush, volume: onSand ? 0.16 : 0.1);
     }
     _field.paint(p.dx, p.dy, r, b.d('amount') * (0.7 + 0.6 * _rng.nextDouble()));
+    _painted = true;
   }
 
   @override
@@ -223,9 +254,20 @@ class MossGame extends FlameGame with ScreenSpace, DragCallbacks {
   void update(double dt) {
     super.update(dt);
     final k = min(1.0, dt * 7);
+    var moving = false;
     for (var i = 0; i < _shown.length; i++) {
-      _shown[i] += (_field.moss[i] - _shown[i]) * k;
+      final d = _field.moss[i] - _shown[i];
+      if (d == 0) continue;
+      if (d.abs() < 0.004) {
+        _shown[i] = _field.moss[i];
+      } else {
+        _shown[i] += d * k;
+      }
+      moving = true;
     }
+    if (moving) _dirty = true;
+    _tallyT += dt;
+    if (_painted && _tallyT > 0.1) _recount();
     _sandPulse = max(0, _sandPulse - dt * 1.6);
     _scoreShown += (_score - _scoreShown) * min(1.0, dt * 4);
     if (_over) return;
@@ -238,17 +280,24 @@ class MossGame extends FlameGame with ScreenSpace, DragCallbacks {
     if (_growT > 0.25) {
       _growT = 0;
       _field.grow(_rng, b.d('growChance'));
-      _covered = _field.covered;
+      _recount();
       // Cada estrella se festeja cuando se gana, no recién al final.
       _milestones.update(_score, world, Vector2(size.x / 2, size.y * 0.3));
     }
     if (_left <= 0 || _covered >= 0.98) _end();
   }
 
-  double get _score => (_field.covered - _field.stained * b.d('stainWeight')).clamp(0.0, 1.0);
+  void _recount() {
+    final t = _field.tally();
+    _covered = t.covered;
+    _score = (t.covered - t.stained * b.d('stainWeight')).clamp(0.0, 1.0);
+    _tallyT = 0;
+    _painted = false;
+  }
 
   void _end() {
     _over = true;
+    _recount();
     final score = _score;
     final pct = (score * 100).round();
     final record = pct > Progress.instance.best('moss');
@@ -337,32 +386,40 @@ class MossGame extends FlameGame with ScreenSpace, DragCallbacks {
     // Musgo y manchas como puntitos superpuestos, agrupados por intensidad y
     // tono (pocas llamadas de dibujo aunque haya miles de celdas). Cada celda
     // tiene su tono y su corrimiento fijos, así el musgo se ve moteado.
-    final buckets = [for (var i = 0; i < _levels * (_tones + 1); i++) <double>[]];
-    for (var j = 0; j < _rows; j++) {
-      for (var i = 0; i < _cols; i++) {
-        final k = j * _cols + i;
-        final m = _shown[k];
-        if (m < 0.05) continue;
-        final level = min(_levels - 1, (m * _levels).floor());
-        final h1 = _hash(k), h2 = _hash(k + 7919);
-        final group = _field.rock[k] == 1 ? (h1 * _tones).floor() % _tones : _tones;
-        buckets[group * _levels + level]
-          ..add((i + 0.5 + (h2 - 0.5) * 0.9) * c)
-          ..add(_top + (j + 0.5 + (h1 - 0.5) * 0.9) * c);
+    if (_dirty) {
+      _dirty = false;
+      final buckets = [for (var i = 0; i < _levels * (_tones + 1); i++) <double>[]];
+      for (var j = 0; j < _rows; j++) {
+        for (var i = 0; i < _cols; i++) {
+          final k = j * _cols + i;
+          final m = _shown[k];
+          if (m < 0.05) continue;
+          final level = min(_levels - 1, (m * _levels).floor());
+          final h1 = _hash(k), h2 = _hash(k + 7919);
+          final group = _field.rock[k] == 1 ? (h1 * _tones).floor() % _tones : _tones;
+          buckets[group * _levels + level]
+            ..add((i + 0.5 + (h2 - 0.5) * 0.9) * c)
+            ..add(_top + (j + 0.5 + (h1 - 0.5) * 0.9) * c);
+        }
       }
+      _points = [for (final b in buckets) Float32List.fromList(b)];
     }
     // Con la textura, el musgo sobre piedra toma su color de ella.
     final tex = SceneArt.instance['tex_moss'];
-    final texShader = tex == null
-        ? null
-        : ImageShader(
-            tex,
-            TileMode.repeated,
-            TileMode.repeated,
-            Float64List.fromList([0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-          );
-    for (var n = 0; n < buckets.length; n++) {
-      if (buckets[n].isEmpty) continue;
+    if (tex != _texFor) {
+      _texFor = tex;
+      _texShader = tex == null
+          ? null
+          : ImageShader(
+              tex,
+              TileMode.repeated,
+              TileMode.repeated,
+              Float64List.fromList([0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+            );
+    }
+    final texShader = _texShader;
+    for (var n = 0; n < _points.length; n++) {
+      if (_points[n].isEmpty) continue;
       final group = n ~/ _levels;
       final m = (n % _levels + 1) / _levels;
       final onRock = group < _tones;
@@ -371,7 +428,7 @@ class MossGame extends FlameGame with ScreenSpace, DragCallbacks {
           : const Color(0xFF9C8B63).withValues(alpha: 0.35 * m);
       canvas.drawRawPoints(
         PointMode.points,
-        Float32List.fromList(buckets[n]),
+        _points[n],
         Paint()
           ..color = onRock && texShader != null ? const Color(0xFFFFFFFF).withValues(alpha: min(1, 0.45 + m)) : color
           ..shader = onRock ? texShader : null
@@ -403,13 +460,12 @@ class MossGame extends FlameGame with ScreenSpace, DragCallbacks {
       RRect.fromRectAndRadius(Rect.fromLTWH(24, y0, barW * k, 6), const Radius.circular(3)),
       Paint()..color = Palette.moss,
     );
-    final tp = TextPainter(
-      text: TextSpan(
-        text: tr('moss.covered', {'n': (_covered * 100).round()}),
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Palette.mossDark),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: size.x - 48);
+    final tp = CanvasText.of(
+      tr('moss.covered', {'n': (_covered * 100).round()}),
+      const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Palette.mossDark),
+      maxWidth: size.x - 48,
+      align: TextAlign.start,
+    );
     tp.paint(canvas, Offset((size.x - tp.width) / 2, y0 + 14));
     // Debajo, el puntaje (lo cubierto menos lo manchado) con una marca por
     // estrella: se ve cuánto falta para la próxima.

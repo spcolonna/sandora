@@ -5,7 +5,7 @@ import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 import 'package:flame/particles.dart';
-import 'package:flutter/painting.dart' show TextStyle, FontWeight, TextPainter, TextSpan, TextAlign;
+import 'package:flutter/painting.dart' show TextStyle, FontWeight, TextPainter, TextSpan;
 
 import '../../balance/balance.dart';
 import '../../garden/progress.dart';
@@ -14,6 +14,7 @@ import '../../ui/fx/sfx.dart';
 import '../../ui/garden/scene_art.dart';
 import '../../ui/theme/palette.dart';
 import '../common/screen_space.dart';
+import '../common/canvas_text.dart';
 import '../common/grade.dart';
 import '../common/minigame_screen.dart';
 import 'rain_chart.dart';
@@ -569,19 +570,14 @@ class RainGame extends FlameGame with ScreenSpace, TapCallbacks {
   }
 
   void _text(Canvas canvas, String s, Offset center, double fontSize, {double alpha = 1}) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: s,
-        style: TextStyle(
-          color: const Color(0xFFF7F0DE).withValues(alpha: alpha),
-          fontSize: fontSize,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: size.x - 48);
-    tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
+    CanvasText.paint(
+      canvas,
+      s,
+      center,
+      TextStyle(color: const Color(0xFFF7F0DE), fontSize: fontSize, fontWeight: FontWeight.w600),
+      maxWidth: size.x - 48,
+      alpha: alpha,
+    );
   }
 }
 

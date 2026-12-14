@@ -1,7 +1,10 @@
 import 'dart:math';
+import 'dart:ui' show PictureRecorder;
 
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sandora/minigames/bonsai/bonsai_game.dart';
+import 'package:sandora/minigames/common/canvas_text.dart';
 import 'package:sandora/minigames/common/grade.dart';
 import 'package:sandora/minigames/leaves/leaves_game.dart';
 import 'package:sandora/minigames/moss/moss_game.dart';
@@ -54,6 +57,15 @@ void main() {
       expect(f.stained, greaterThan(0));
     });
 
+    test('el recuento de una pasada da lo mismo que cubierto y manchado', () {
+      final f = field();
+      f.paint(5, 5, 2, 1);
+      f.paint(1, 1, 2, 1);
+      final t = f.tally();
+      expect(t.covered, f.covered);
+      expect(t.stained, f.stained);
+    });
+
     test('el musgo crece solo, pero solo sobre la piedra', () {
       final f = field();
       f.paint(4, 4, 1, 1);
@@ -65,6 +77,21 @@ void main() {
       expect(f.covered, greaterThan(before));
       expect(f.stained, 0);
     });
+  });
+
+  test('los textos de los juegos se arman una vez y se reusan al apagarse', () {
+    const style = TextStyle(fontSize: 17, color: Color(0xFF223344));
+    final a = CanvasText.of('hola', style);
+    expect(CanvasText.of('hola', style), same(a));
+    final rec = PictureRecorder();
+    final canvas = Canvas(rec);
+    final before = CanvasText.cached;
+    for (var k = 0; k < 120; k++) {
+      CanvasText.paint(canvas, 'se apaga', Offset.zero, style, alpha: 1 - k / 120);
+    }
+    // 120 cuadros de un cartel que se apaga: a lo sumo 20 textos armados.
+    expect(CanvasText.cached - before, lessThanOrEqualTo(20));
+    rec.endRecording();
   });
 
   test('bonsái: el corte cruza la rama', () {

@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
-import 'package:flutter/painting.dart' show TextStyle, FontWeight, TextPainter, TextSpan, TextAlign;
+import 'package:flutter/painting.dart' show TextStyle, FontWeight;
 
 import '../../balance/balance.dart';
 import '../../garden/progress.dart';
@@ -12,6 +12,7 @@ import '../../ui/fx/sfx.dart';
 import '../../ui/garden/scene_art.dart';
 import '../../ui/theme/palette.dart';
 import '../common/screen_space.dart';
+import '../common/canvas_text.dart';
 import '../common/grade.dart';
 import '../common/minigame_screen.dart';
 import 'flute_rules.dart';
@@ -305,18 +306,17 @@ class FluteGame extends FlameGame with ScreenSpace, TapCallbacks {
   }
 
   void _text(Canvas canvas, String s, Offset center, double fontSize, {double alpha = 1}) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: s,
-        style: TextStyle(
-          color: Palette.ink.withValues(alpha: 0.85 * alpha),
-          fontSize: fontSize,
-          fontWeight: FontWeight.w600,
-        ),
+    final q = (alpha.clamp(0.0, 1.0) * 20).round() / 20;
+    if (q <= 0) return;
+    final tp = CanvasText.of(
+      s,
+      TextStyle(
+        color: Palette.ink.withValues(alpha: 0.85 * q),
+        fontSize: fontSize,
+        fontWeight: FontWeight.w600,
       ),
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: size.x - 48);
+      maxWidth: size.x - 48,
+    );
     // La nota de un agujero va corrida a la derecha: que no se salga.
     final x = center.dx.clamp(24 + tp.width / 2, max(24 + tp.width / 2, size.x - 24 - tp.width / 2)).toDouble();
     tp.paint(canvas, Offset(x, center.dy) - Offset(tp.width / 2, tp.height / 2));

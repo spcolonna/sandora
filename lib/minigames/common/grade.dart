@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flame/components.dart';
 import 'package:flame/effects.dart';
@@ -27,6 +28,25 @@ enum Grade {
 }
 
 final _rng = Random();
+
+/// Halo suave de una lucecita, ya desenfocado: un círculo de radio 2,2 con
+/// desenfoque 1, en unidades del radio de la lucecita (cabe en ±[_glowSpan]).
+const _glowUnit = 20.0, _glowSpan = 5.4;
+const _glowSrc = Rect.fromLTWH(0, 0, 2 * _glowUnit * _glowSpan, 2 * _glowUnit * _glowSpan);
+final _glows = <int, ui.Image>{};
+
+ui.Image _glow(Color c) => _glows[c.toARGB32()] ??= () {
+  final rec = ui.PictureRecorder();
+  const mid = _glowUnit * _glowSpan;
+  Canvas(rec).drawCircle(
+    const Offset(mid, mid),
+    _glowUnit * 2.2,
+    Paint()
+      ..color = c
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, _glowUnit),
+  );
+  return rec.endRecording().toImageSync((2 * mid).round(), (2 * mid).round());
+}();
 
 /// Lo que tapan la isla, la barra de inicio y el botón de pausa: los avisos
 /// flotantes no se meten ahí. Lo fija la pantalla del minijuego.
@@ -85,12 +105,13 @@ void celebrate(
                 // Aparece y se apaga con curva suave, sin cortes.
                 final a = sin(pi * pow(p.progress, 0.6));
                 final r = (2 + 0.8 * grade.index) * scale;
-                canvas.drawCircle(
-                  Offset.zero,
-                  r * 2.2,
-                  Paint()
-                    ..color = grade.color.withValues(alpha: 0.18 * a)
-                    ..maskFilter = MaskFilter.blur(BlurStyle.normal, r),
+                // El halo es un dibujo hecho una vez por color: desenfocar
+                // cada lucecita en cada cuadro era lo más caro del festejo.
+                canvas.drawImageRect(
+                  _glow(grade.color),
+                  _glowSrc,
+                  Rect.fromCircle(center: Offset.zero, radius: r * _glowSpan),
+                  Paint()..color = Color.fromRGBO(0, 0, 0, 0.18 * a),
                 );
                 canvas.drawCircle(Offset.zero, r, Paint()..color = grade.color.withValues(alpha: 0.85 * a));
               },

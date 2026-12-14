@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
-import 'package:flutter/painting.dart' show TextStyle, FontWeight, TextPainter, TextSpan, TextAlign;
+import 'package:flutter/painting.dart' show TextStyle, FontWeight;
 
 import '../../balance/balance.dart';
 import '../../garden/progress.dart';
@@ -11,6 +11,7 @@ import '../../i18n/i18n.dart';
 import '../../ui/fx/sfx.dart';
 import '../../ui/theme/palette.dart';
 import '../common/screen_space.dart';
+import '../common/canvas_text.dart';
 import '../common/grade.dart';
 import '../stack/stack_rules.dart';
 import '../stack/stone_painter.dart';
@@ -257,14 +258,11 @@ class SandGame extends FlameGame with ScreenSpace, DragCallbacks {
   late final _pebbleLook = StoneShape(StoneKind.pebble, 0.36, 0.28, _rng.nextInt(stoneTones), _rng.nextInt(1 << 20));
 
   void _hint(Canvas canvas, String s) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: '${tr('sand.shape.${shape.name}')}\n$s',
-        style: const TextStyle(color: Palette.ink, fontSize: 17, fontWeight: FontWeight.w500, height: 1.4),
-      ),
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
-    )..layout(maxWidth: size.x - 48);
+    final tp = CanvasText.of(
+      '${tr('sand.shape.${shape.name}')}\n$s',
+      const TextStyle(color: Palette.ink, fontSize: 17, fontWeight: FontWeight.w500, height: 1.4),
+      maxWidth: size.x - 48,
+    );
     tp.paint(canvas, Offset((size.x - tp.width) / 2, box.bottom + 24));
   }
 }

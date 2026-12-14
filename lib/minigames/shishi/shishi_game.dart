@@ -4,7 +4,7 @@ import 'dart:ui';
 import 'package:flame/events.dart';
 import 'package:flutter/animation.dart' show Curves;
 import 'package:flame/game.dart';
-import 'package:flutter/painting.dart' show TextPainter, TextSpan, TextStyle, FontWeight, TextDirection;
+import 'package:flutter/painting.dart' show TextStyle, FontWeight;
 
 import '../../balance/balance.dart';
 import '../../garden/progress.dart';
@@ -13,6 +13,7 @@ import '../../ui/fx/sfx.dart';
 import '../../ui/garden/scene_art.dart';
 import '../../ui/theme/palette.dart';
 import '../common/screen_space.dart';
+import '../common/canvas_text.dart';
 import '../common/grade.dart';
 import '../common/minigame_screen.dart';
 
@@ -338,13 +339,12 @@ class ShishiGame extends FlameGame with ScreenSpace, TapCallbacks {
       canvas.drawCircle(c, 5, Paint()..color = i < _round ? Palette.paper : Palette.ink.withValues(alpha: 0.15));
     }
     if (_round == 0 && _fill == 0 && !_holding) {
-      final tp = TextPainter(
-        text: TextSpan(
-          text: tr('shishi.hint'),
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Palette.ink),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: size.x - 60);
+      final tp = CanvasText.of(
+        tr('shishi.hint'),
+        const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Palette.ink),
+        maxWidth: size.x - 60,
+        align: TextAlign.start,
+      );
       tp.paint(canvas, Offset((size.x - tp.width) / 2, size.y * 0.14));
     }
     super.render(canvas);
@@ -486,11 +486,12 @@ class ShishiGame extends FlameGame with ScreenSpace, TapCallbacks {
     canvas.drawPath(
       path,
       Paint()
-        ..shader = Gradient.linear(Offset(0, top), Offset(0, bottom), [
-          const Color(0x66CFEFF0),
-          const Color(0x998CC7CF),
-          const Color(0xB34A8F9B),
-        ], [0, 0.5, 1])
+        ..shader = Gradient.linear(
+          Offset(0, top),
+          Offset(0, bottom),
+          [const Color(0x66CFEFF0), const Color(0x998CC7CF), const Color(0xB34A8F9B)],
+          [0, 0.5, 1],
+        )
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
     );
     // Brillo fino arriba y un reflejo que corre despacio.

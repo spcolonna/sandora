@@ -511,123 +511,125 @@ class _GardenScreenState extends State<GardenScreen> with WidgetsBindingObserver
             child: Column(
               children: [
                 Expanded(
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: MiradorView(
-                          key: _viewKey,
-                          now: now,
-                          weather: weather,
-                          multi: _path,
-                          top: top + 70,
-                          bottom: bottom + (_path ? 8 : 60),
-                          controller: _mirador,
-                          slots: p.decorUnlocked,
-                          onPlace: _enter,
-                          onGate: _gate,
-                          onModel: _model,
-                          onSlot: (side, cell) => _model(),
-                          onDecor: (i) => _model(),
-                        ),
-                      ),
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: GardenSkyLife(now: now, weather: weather),
-                        ),
-                      ),
-                      // Con un panel abierto, tocar el jardín lo cierra.
-                      if (_panel != _Panel.none)
+                  child: BackdropGroup(
+                    child: Stack(
+                      children: [
                         Positioned.fill(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => setState(() => _panel = _Panel.none),
+                          child: MiradorView(
+                            key: _viewKey,
+                            now: now,
+                            weather: weather,
+                            multi: _path,
+                            top: top + 70,
+                            bottom: bottom + (_path ? 8 : 60),
+                            controller: _mirador,
+                            slots: p.decorUnlocked,
+                            onPlace: _enter,
+                            onGate: _gate,
+                            onModel: _model,
+                            onSlot: (side, cell) => _model(),
+                            onDecor: (i) => _model(),
                           ),
                         ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: 0,
-                        child: SafeArea(
-                          bottom: false,
-                          child: _Hidden(
-                            hidden: false,
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 250),
-                              child: _Hud(
-                                now: now,
-                                weather: weather,
-                                panel: _panel,
-                                onPanel: _toggle,
-                                onMarket: _market,
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: GardenSkyLife(now: now, weather: weather),
+                          ),
+                        ),
+                        // Con un panel abierto, tocar el jardín lo cierra.
+                        if (_panel != _Panel.none)
+                          Positioned.fill(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => setState(() => _panel = _Panel.none),
+                            ),
+                          ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: 0,
+                          child: SafeArea(
+                            bottom: false,
+                            child: _Hidden(
+                              hidden: false,
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 250),
+                                child: _Hud(
+                                  now: now,
+                                  weather: weather,
+                                  panel: _panel,
+                                  onPanel: _toggle,
+                                  onMarket: _market,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        left: 12,
-                        right: 12,
-                        top: pad.top + _hudRow + 4,
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 260),
-                          transitionBuilder: (child, a) => FadeTransition(
-                            opacity: a,
-                            child: SlideTransition(
-                              position: Tween(begin: const Offset(0, -0.04), end: Offset.zero).animate(a),
-                              child: child,
+                        Positioned(
+                          left: 12,
+                          right: 12,
+                          top: pad.top + _hudRow + 4,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 260),
+                            transitionBuilder: (child, a) => FadeTransition(
+                              opacity: a,
+                              child: SlideTransition(
+                                position: Tween(begin: const Offset(0, -0.04), end: Offset.zero).animate(a),
+                                child: child,
+                              ),
                             ),
-                          ),
-                          child: switch (_panel) {
-                            _Panel.wallet => _WalletPanel(onMarket: _market),
-                            _Panel.level => const _LevelPanel(),
-                            // En el Sendero, la guía dice adónde caminar (y tocarla lleva).
-                            _Panel.none when p.guideStep == Guide.play || p.guideStep == Guide.level2 => _GuideHint(
-                              text: tr('guide.pathSand'),
-                              right: 0,
-                              onTap: () => _mirador.goTo('sand', enter: false),
-                            ),
-                            _Panel.none when p.guideStep == Guide.tryRain => _GuideHint(
-                              text: tr('guide.pathRain'),
-                              right: 0,
-                              onTap: () => _mirador.goTo('rain', enter: false),
-                            ),
-                            _Panel.none when p.guideStep == Guide.market => _GuideHint(
-                              text: tr('guide.market'),
-                              right: 30,
-                              onTap: _market,
-                            ),
-                            _Panel.none when p.guideStep == Guide.buy => _GuideHint(
-                              text: tr('guide.buyBack'),
-                              right: 30,
-                              onTap: _market,
-                            ),
-                            _Panel.none => const SizedBox.shrink(),
-                          },
-                        ),
-                      ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: pad.bottom + 10,
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // En la Clásica, los juegos a mano.
-                              if (!_path)
-                                _GameStrip(
-                                  games: [
-                                    for (final g in _games())
-                                      if (_known(g)) g,
-                                  ],
-                                  onTap: _mirador.goTo,
-                                ),
-                              _SenderoBar(onQuick: _quick, onDecor: p.decorUnlocked ? _model : null),
-                            ],
+                            child: switch (_panel) {
+                              _Panel.wallet => _WalletPanel(onMarket: _market),
+                              _Panel.level => const _LevelPanel(),
+                              // En el Sendero, la guía dice adónde caminar (y tocarla lleva).
+                              _Panel.none when p.guideStep == Guide.play || p.guideStep == Guide.level2 => _GuideHint(
+                                text: tr('guide.pathSand'),
+                                right: 0,
+                                onTap: () => _mirador.goTo('sand', enter: false),
+                              ),
+                              _Panel.none when p.guideStep == Guide.tryRain => _GuideHint(
+                                text: tr('guide.pathRain'),
+                                right: 0,
+                                onTap: () => _mirador.goTo('rain', enter: false),
+                              ),
+                              _Panel.none when p.guideStep == Guide.market => _GuideHint(
+                                text: tr('guide.market'),
+                                right: 30,
+                                onTap: _market,
+                              ),
+                              _Panel.none when p.guideStep == Guide.buy => _GuideHint(
+                                text: tr('guide.buyBack'),
+                                right: 30,
+                                onTap: _market,
+                              ),
+                              _Panel.none => const SizedBox.shrink(),
+                            },
                           ),
                         ),
-                      ),
-                    ],
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: pad.bottom + 10,
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // En la Clásica, los juegos a mano.
+                                if (!_path)
+                                  _GameStrip(
+                                    games: [
+                                      for (final g in _games())
+                                        if (_known(g)) g,
+                                    ],
+                                    onTap: _mirador.goTo,
+                                  ),
+                                _SenderoBar(onQuick: _quick, onDecor: p.decorUnlocked ? _model : null),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
